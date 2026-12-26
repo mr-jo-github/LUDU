@@ -970,7 +970,7 @@ function openSponsorTab(url,autoCloseMs=10000){
  document.body.appendChild(a);a.click();a.remove();
 }
 function setPaused(val){
- if(net)return;
+ if(net&&val)return;
  if(val)saveTempMemory();
  if(finished||!players.length||!$('setup').classList.contains('hidden'))return;
  paused=!!val;
@@ -1032,7 +1032,7 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden){
   saveTempMemory();
   if(Date.now()<sponsorLaunchUntil)return;
-  if(players.length&&!finished&&$('setup').classList.contains('hidden')&&!paused){
+  if(!net&&players.length&&!finished&&$('setup').classList.contains('hidden')&&!paused){
    paused=true;
    $('pauseOverlay').classList.remove('hidden');
    $('pauseToggle').textContent='▶ Play';
@@ -1056,6 +1056,7 @@ setInterval(()=>{if(players.length&&!finished&&!paused)saveTempMemory();},4000);
 syncSetupResumeButton();
 draw();
 let net=null;
+const VER=3;
 const FB={apiKey:"AIzaSyBcgpeZ3UV7glTudksHSNRA1bp9toL63p4",authDomain:"ludu-62eb3.firebaseapp.com",databaseURL:"https://ludu-62eb3-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"ludu-62eb3",appId:"1:683858244612:web:5cdf3c1a544ae507f4f151"};
 async function fbStart(){
  if(!window.firebase)for(const m of ['app','auth','database'])await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`https://www.gstatic.com/firebasejs/10.12.2/firebase-${m}-compat.js`;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
@@ -1095,9 +1096,10 @@ async function enterRoom(code){
   let slot=[0,1,2,3].find(i=>data.players&&data.players[i]&&data.players[i].uid===uid);
   if(slot===undefined){
    if(data.started)throw new Error('This game has already started');
-   for(let i=0;i<4&&slot===undefined;i++){const r=await room.child('players/'+i).transaction(c=>c===null?{uid,on:true}:undefined);if(r.committed)slot=i}
+   for(let i=0;i<4&&slot===undefined;i++){const r=await room.child('players/'+i).transaction(c=>c===null?{uid,on:true,v:VER}:undefined);if(r.committed)slot=i}
    if(slot===undefined)throw new Error('Room is full');
   }
+  await room.child('players/'+slot+'/v').set(VER);
   const me=room.child('players/'+slot+'/on');
   db.ref('.info/connected').on('value',s=>{if(s.val())me.onDisconnect().set(false).then(()=>me.set(true))});
   net={room,uid,code,slot,seats:{},events:{},idx:0,busy:false,pending:false,applying:false,replaying:false,started:false};
@@ -1107,9 +1109,11 @@ async function enterRoom(code){
 }
 function showLobby(){
  const n=Object.keys(net.seats).length,link=location.href,host=net.host===net.uid;
- lobby(`<h2>Room ${net.code}</h2><p>${n} of 4 players joined. You are Player ${net.slot+1}.</p>${lbBtn('lbShare','Share invite link')}${host?(n<2?'<p>Waiting for a friend…</p>':lbBtn('lbGo',`Start with ${n} players, no bots`)+(n<4?lbBtn('lbBots',`Start and add ${4-n} bot${n<3?'s':''}`):'')):'<p>Waiting for the host to start…</p>'}${lbBtn('lbBack','Leave')}`);
+ const old=Object.entries(net.seats).filter(([,x])=>x.v!==VER).map(([i])=>+i+1);
+ lobby(`<h2>Room ${net.code}</h2>${old.length?`<p style="color:#ffd54a">Player ${old.join(', ')} has a different game version. Close the game on that phone, open it again and create a new room.</p>`:''}<p>${n} of 4 players joined. You are Player ${net.slot+1}.</p>${lbBtn('lbShare','Share invite link')}${host?(n<2?'<p>Waiting for a friend…</p>':lbBtn('lbGo',`Start with ${n} players, no bots`)+(n<4?lbBtn('lbBots',`Start and add ${4-n} bot${n<3?'s':''}`):'')):'<p>Waiting for the host to start…</p>'}${lbBtn('lbBack','Leave')}`);
  $('lbShare').onclick=()=>{if(navigator.share)navigator.share({title:'Play LUDU with me',url:link}).catch(()=>{});else navigator.clipboard.writeText(link).then(()=>showToast('Link copied'))};
- if(host&&n>1){$('lbGo').onclick=()=>net.room.update({started:true,bots:false});if(n<4)$('lbBots').onclick=()=>net.room.update({started:true,bots:true})}
+ if(old.length){const g=$('lbGo'),b=$('lbBots');if(g)g.remove();if(b)b.remove()}
+ else if(host&&n>1){$('lbGo').onclick=()=>net.room.update({started:true,bots:false});if(n<4)$('lbBots').onclick=()=>net.room.update({started:true,bots:true})}
  $('lbBack').onclick=()=>{net.room.child('players/'+net.slot).set(null);leave()};
 }
 function startOnline(d){
@@ -1157,7 +1161,7 @@ function tap(t,i){
  if(turn!==net.me||net.busy){showToast('Wait for your turn');return}
  if(t==='r'){if(!awaiting)send('r',smartRoll(turn))}else if(awaiting&&legal.includes(i))send('m',i);
 }
-{const b=document.createElement('button');b.type='button';b.className='primary';b.textContent='👥 PLAY WITH FRIENDS';b.style.marginTop='8px';b.onclick=friendsMenu;$('start').after(b)}
+{const b=document.createElement('button');b.type='button';b.className='primary';b.textContent='👥 PLAY WITH FRIENDS (v3)';b.style.marginTop='8px';b.onclick=friendsMenu;$('start').after(b)}
 if(new URLSearchParams(location.search).get('room'))setTimeout(()=>enterRoom(new URLSearchParams(location.search).get('room').toUpperCase().slice(0,6)),2300);
 window.ludu={get me(){return net&&net.started?net.me:null},draw,get ranked(){return ranked},get players(){return players},get turn(){return turn}};
 })();
