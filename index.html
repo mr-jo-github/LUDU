@@ -265,7 +265,7 @@ const cell=60;
 let players=[],turn=0,rollValue=0,legal=[],awaiting=false,finished=false,paused=false,consecutiveSix=0,ranked=[],humanCount=1,gameMode='ffa',animating=false,soundOn=true;
 let particles=[],confetti=[],confettiRaf=null,fxRaf=null;
 
-const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const $=id=>document.getElementById(id),sleep=ms=>(typeof net!=="undefined"&&net&&net.replaying)?Promise.resolve():new Promise(r=>setTimeout(r,ms));
 function xy(p){return [(p[0]+.5)*cell,(p[1]+.5)*cell]}
 function rounded(x,y,w,h,r,fill,stroke='#d7deea',lw=2){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke()}}
 
@@ -579,6 +579,7 @@ function update(){
 
 const TEMP_MEM_KEY='ludu_temp_session_v44';
 function saveTempMemory(){
+ if(net)return;
  if(!players.length||finished)return;
  try{
   const payload={
@@ -673,6 +674,7 @@ function createGame(count){
 function getLegal(pi,r){return players[pi].tokens.map((z,i)=>({z,i})).filter(({z})=>!z.done&&(z.step===-1?r===6:z.step+r<=56)).map(o=>o.i)}
 
 async function rollDice(){
+ if(net){tap('r');return}
  const pl=players[turn];
  if(awaiting||animating||finished||paused||!pl||pl.isBot)return;
  animating=true;update();
@@ -854,6 +856,7 @@ function chooseBotMove(){
 }
 
 async function moveToken(i){
+ if(net&&!net.applying){tap('m',i);return}
  if(!awaiting||!legal.includes(i)||animating||paused)return;
  awaiting=false;animating=true;let pl=players[turn],tok=pl.tokens[i],wasBase=tok.step<0,captured=false,reached=false;
  const fromPos=absOf(pl,tok),breaksPair=exposes(turn,tok);
@@ -979,6 +982,7 @@ function openSponsorTab(url,autoCloseMs=10000){
  }
 }
 function setPaused(val){
+ if(net)return;
  if(val)saveTempMemory();
  if(finished||!players.length||!$('setup').classList.contains('hidden'))return;
  paused=!!val;
@@ -995,7 +999,7 @@ $('resumeBtn').addEventListener('click',()=>{
  setPaused(false);
 });
 $('soundToggle').addEventListener('click',()=>{soundOn=!soundOn;$('soundToggle').textContent=soundOn?'🔊 Sound':'🔇 Muted';if(soundOn)sound('click');closeMenu()});
-function openNewGameSetup(){sound('click');paused=false;$('pauseOverlay').classList.add('hidden');$('pauseToggle').textContent='⏸ Pause';stopConfetti();closeMenu();syncSetupResumeButton();$('setup').classList.remove('hidden');$('finish').classList.add('hidden');$('modeConfirm').classList.add('hidden')}
+function openNewGameSetup(){if(net){leave();return}sound('click');paused=false;$('pauseOverlay').classList.add('hidden');$('pauseToggle').textContent='⏸ Pause';stopConfetti();closeMenu();syncSetupResumeButton();$('setup').classList.remove('hidden');$('finish').classList.add('hidden');$('modeConfirm').classList.add('hidden')}
 $('topNewGame').addEventListener('click',openNewGameSetup);
 function updateSetupHint(){
  if(humanCount===1)$('setupHint').textContent='Player 1 starts from the bottom-left (Blue). The other seats are computer opponents.';
@@ -1035,7 +1039,7 @@ $('setupResumeBtn').addEventListener('click',()=>{
  restoreTempMemory();
 });
 $('start').addEventListener('click',()=>{sound('click');if(humanCount===4)openModeConfirm();else{gameMode='ffa';openSponsorTab(PAUSE_SMARTLINK,10000);createGame(humanCount)}});
-$('playAgain').addEventListener('click',()=>{sound('click');stopConfetti();$('finish').classList.add('hidden');$('setup').classList.remove('hidden')});
+$('playAgain').addEventListener('click',()=>{if(net){leave();return}sound('click');stopConfetti();$('finish').classList.add('hidden');$('setup').classList.remove('hidden')});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){
   saveTempMemory();
@@ -1063,6 +1067,103 @@ window.addEventListener('blur',saveTempMemory);
 setInterval(()=>{if(players.length&&!finished&&!paused)saveTempMemory();},4000);
 syncSetupResumeButton();
 draw();
+let net=null;
+const FB={apiKey:"AIzaSyBcgpeZ3UV7glTudksHSNRA1bp9toL63p4",authDomain:"ludu-62eb3.firebaseapp.com",databaseURL:"https://ludu-62eb3-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"ludu-62eb3",appId:"1:683858244612:web:5cdf3c1a544ae507f4f151"};
+async function fbStart(){
+ if(!window.firebase)for(const m of ['app','auth','database'])await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`https://www.gstatic.com/firebasejs/10.12.2/firebase-${m}-compat.js`;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+ if(!firebase.apps.length)firebase.initializeApp(FB);
+ const a=firebase.auth();
+ await new Promise(ok=>{const off=a.onAuthStateChanged(()=>{ok();setTimeout(()=>off&&off())})});
+ if(!a.currentUser)await a.signInAnonymously();
+ return {uid:a.currentUser.uid,db:firebase.database()};
+}
+function lobby(html){
+ let d=$('lobby');
+ if(!d){d=document.createElement('div');d.id='lobby';d.style.cssText='position:fixed;inset:0;z-index:9000;background:#102a5cf5;color:#fff;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:24px;font:700 16px system-ui';document.body.appendChild(d)}
+ d.innerHTML=html;return d;
+}
+const lbBtn=(id,t)=>`<button id="${id}" style="border:0;border-radius:12px;padding:12px 24px;min-width:220px;font:800 15px system-ui;background:#f3c644;color:#1b2452">${t}</button>`;
+const leave=()=>{location.href=location.pathname};
+function friendsMenu(){
+ lobby(`<h2>Play with friends</h2>${lbBtn('lbNew','Create room')}<input id="lbCode" maxlength="6" placeholder="ROOM CODE" style="padding:12px;border-radius:12px;border:0;text-align:center;text-transform:uppercase;width:190px;font:800 18px system-ui">${lbBtn('lbJoin','Join room')}${lbBtn('lbBack','Back')}`);
+ $('lbNew').onclick=()=>enterRoom(null);
+ $('lbJoin').onclick=()=>{const c=$('lbCode').value.trim().toUpperCase();if(c.length===6)enterRoom(c)};
+ $('lbBack').onclick=()=>$('lobby').remove();
+}
+async function enterRoom(code){
+ lobby('<p>Connecting…</p>');
+ try{
+  const {uid,db}=await fbStart(),make=!code;
+  if(make){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';code=Array.from({length:6},()=>A[Math.floor(Math.random()*A.length)]).join('')}
+  const room=db.ref('rooms/'+code);
+  if(make)await room.set({host:uid,created:Date.now()});
+  const data=(await room.once('value')).val();
+  if(!data)throw new Error('Room not found');
+  let slot=[0,1,2,3].find(i=>data.players&&data.players[i]&&data.players[i].uid===uid);
+  if(slot===undefined){
+   if(data.started)throw new Error('This game has already started');
+   for(let i=0;i<4&&slot===undefined;i++){const r=await room.child('players/'+i).transaction(c=>c===null?{uid,on:true}:undefined);if(r.committed)slot=i}
+   if(slot===undefined)throw new Error('Room is full');
+  }
+  const me=room.child('players/'+slot+'/on');
+  db.ref('.info/connected').on('value',s=>{if(s.val())me.onDisconnect().set(false).then(()=>me.set(true))});
+  net={room,uid,code,slot,seats:{},events:{},idx:0,busy:false,pending:false,applying:false,replaying:false,started:false};
+  history.replaceState(null,'','?room='+code);
+  room.on('value',s=>{const d=s.val();if(!d)return;net.seats=d.players||{};net.host=d.host;if(d.started&&!net.started)startOnline(d);else if(!net.started)showLobby()});
+ }catch(e){lobby(`<p>Could not connect: ${String(e.message||e).replace(/</g,'&lt;')}</p>${lbBtn('lbBack','Back')}`);$('lbBack').onclick=leave}
+}
+function showLobby(){
+ const n=Object.keys(net.seats).length,link=location.href,host=net.host===net.uid;
+ lobby(`<h2>Room ${net.code}</h2><p>${n} of 4 players joined. You are Player ${net.slot+1}.</p>${lbBtn('lbShare','Share invite link')}${host?lbBtn('lbGo',n<2?'Waiting for a friend…':'Start game'):'<p>Waiting for the host to start…</p>'}${lbBtn('lbBack','Leave')}`);
+ $('lbShare').onclick=()=>{if(navigator.share)navigator.share({title:'Play LUDU with me',url:link}).catch(()=>{});else navigator.clipboard.writeText(link).then(()=>showToast('Link copied'))};
+ if(host)$('lbGo').onclick=()=>{if(n>1)net.room.update({started:true})};
+ $('lbBack').onclick=()=>{net.room.child('players/'+net.slot).set(null);leave()};
+}
+function startOnline(){
+ net.started=true;$('lobby').remove();gameMode='ffa';
+ createGame(4);
+ players.forEach((p,i)=>{if(!net.seats[i])p.name='Bot '+(i+1)});
+ update();draw();showToast(`You are ${N[players[net.slot].seat]}`);
+ net.replaying=true;
+ net.room.child('log').on('child_added',s=>{net.events[s.key]=s.val();pump()});
+ net.room.child('log').once('value').then(()=>setTimeout(()=>{pump().then(()=>{net.replaying=false;setInterval(drive,900)})},200));
+}
+async function pump(){
+ if(net.busy)return;net.busy=true;
+ while(net.events[net.idx]){
+  const e=net.events[net.idx];net.applying=true;
+  try{if(e.t==='r')await applyRoll(e.v);else await moveToken(e.v)}catch(err){console.error(err)}
+  net.applying=false;net.idx++;net.pending=false;
+ }
+ net.busy=false;
+}
+async function applyRoll(v){
+ const pl=players[turn];animating=true;update();rollValue=v;
+ if(net.replaying)setDieFace(pl.seat,v);else await animateDieRoll(pl.seat,v);
+ animating=false;
+ if(v===6){sound('six');consecutiveSix++;if(consecutiveSix===3){showToast(`${pl.name}: 3 sixes!`);await sleep(750);consecutiveSix=0;nextTurn();return}}else consecutiveSix=0;
+ legal=getLegal(turn,v);
+ if(!legal.length){await sleep(700);if(v!==6)nextTurn();else{update();draw()}return}
+ awaiting=true;update();draw();
+}
+function send(t,v){
+ if(net.pending||net.busy)return;net.pending=true;
+ net.room.child('log/'+net.idx).transaction(c=>c===null?{t,v}:undefined).then(r=>{if(!r.committed)net.pending=false},()=>{net.pending=false;showToast('Connection problem')});
+}
+// Bots and disconnected friends are played by the first connected player.
+function drive(){
+ if(finished||net.busy||net.pending)return;
+ const here=i=>net.seats[i]&&net.seats[i].on,mine=turn===net.slot;
+ if(mine){if(awaiting&&legal.length===1)send('m',legal[0]);return}
+ if(here(turn)||[0,1,2,3].find(here)!==net.slot)return;
+ if(awaiting)send('m',chooseBotMove());else send('r',smartRoll(turn));
+}
+function tap(t,i){
+ if(turn!==net.slot||net.busy){showToast('Wait for your turn');return}
+ if(t==='r'){if(!awaiting)send('r',smartRoll(turn))}else if(awaiting&&legal.includes(i))send('m',i);
+}
+{const b=document.createElement('button');b.type='button';b.className='primary';b.textContent='👥 PLAY WITH FRIENDS';b.style.marginTop='8px';b.onclick=friendsMenu;$('start').after(b)}
+if(new URLSearchParams(location.search).get('room'))setTimeout(()=>enterRoom(new URLSearchParams(location.search).get('room').toUpperCase().slice(0,6)),2300);
 window.ludu={draw,get ranked(){return ranked},get players(){return players},get turn(){return turn}};
 })();
 </script>
