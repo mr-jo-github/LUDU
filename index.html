@@ -961,25 +961,13 @@ canvas.addEventListener('pointerup',e=>{
 
 const PAUSE_SMARTLINK = 'https://asiafilm.org/4/e7a28fe04fadc1ad12172d80abec7f9c';
 let sponsorLaunchUntil=0;
+let lastAdAt=0;
 function openSponsorTab(url,autoCloseMs=10000){
  if(!url||!navigator.onLine)return; // no ad tab (and no error page) when offline
- sponsorLaunchUntil=Date.now()+2500;
- const sponsorWin=window.open(url,'_blank','noopener');
- if(!sponsorWin){
-  const a=document.createElement('a');
-  a.href=url;
-  a.target='_blank';
-  a.rel='noopener noreferrer sponsored';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  return;
- }
- if(autoCloseMs>0){
-  setTimeout(()=>{
-   try{if(!sponsorWin.closed)sponsorWin.close();}catch(e){}
-  },autoCloseMs);
- }
+ sponsorLaunchUntil=Date.now()+2500;lastAdAt=Date.now();
+ const a=document.createElement('a');
+ a.href=url;a.target='_blank';a.rel='noopener noreferrer sponsored';
+ document.body.appendChild(a);a.click();a.remove();
 }
 function setPaused(val){
  if(net)return;
@@ -994,8 +982,8 @@ function setPaused(val){
 $('pauseToggle').addEventListener('click',()=>{sound('click');closeMenu();setPaused(!paused)});
 $('resumeBtn').addEventListener('click',()=>{
  sound('click');
- const sponsor=$('resumeBtn').dataset.sponsor || PAUSE_SMARTLINK;
- openSponsorTab(sponsor,10000);
+ // Resume shows the ad, but not again within 60 seconds of the last one, so returning from an ad cannot loop.
+ if(Date.now()-lastAdAt>60000)openSponsorTab($('resumeBtn').dataset.sponsor||PAUSE_SMARTLINK);
  setPaused(false);
 });
 $('soundToggle').addEventListener('click',()=>{soundOn=!soundOn;$('soundToggle').textContent=soundOn?'🔊 Sound':'🔇 Muted';if(soundOn)sound('click');closeMenu()});
@@ -1090,14 +1078,19 @@ function friendsMenu(){
  $('lbJoin').onclick=()=>{const c=$('lbCode').value.trim().toUpperCase();if(c.length===6)enterRoom(c)};
  $('lbBack').onclick=()=>$('lobby').remove();
 }
+// Name the step and give up after 15 seconds, so a stuck connection is visible.
+function step(name,job){
+ lobby(`<p>Connecting: ${name}…</p>`);
+ let timer;return Promise.race([job,new Promise((_,no)=>timer=setTimeout(()=>no(new Error('No answer while '+name)),15000))]).finally(()=>clearTimeout(timer));
+}
 async function enterRoom(code){
  lobby('<p>Connecting…</p>');
  try{
-  const {uid,db}=await fbStart(),make=!code;
+  const {uid,db}=await step('signing in',fbStart()),make=!code;
   if(make){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';code=Array.from({length:6},()=>A[Math.floor(Math.random()*A.length)]).join('')}
   const room=db.ref('rooms/'+code);
-  if(make)await room.set({host:uid,created:Date.now()});
-  const data=(await room.once('value')).val();
+  if(make)await step('creating the room in the database',room.set({host:uid,created:Date.now()}));
+  const data=(await step('reading the room',room.once('value'))).val();
   if(!data)throw new Error('Room not found');
   let slot=[0,1,2,3].find(i=>data.players&&data.players[i]&&data.players[i].uid===uid);
   if(slot===undefined){
@@ -1114,16 +1107,18 @@ async function enterRoom(code){
 }
 function showLobby(){
  const n=Object.keys(net.seats).length,link=location.href,host=net.host===net.uid;
- lobby(`<h2>Room ${net.code}</h2><p>${n} of 4 players joined. You are Player ${net.slot+1}.</p>${lbBtn('lbShare','Share invite link')}${host?lbBtn('lbGo',n<2?'Waiting for a friend…':'Start game'):'<p>Waiting for the host to start…</p>'}${lbBtn('lbBack','Leave')}`);
+ lobby(`<h2>Room ${net.code}</h2><p>${n} of 4 players joined. You are Player ${net.slot+1}.</p>${lbBtn('lbShare','Share invite link')}${host?(n<2?'<p>Waiting for a friend…</p>':lbBtn('lbGo',`Start with ${n} players, no bots`)+(n<4?lbBtn('lbBots',`Start and add ${4-n} bot${n<3?'s':''}`):'')):'<p>Waiting for the host to start…</p>'}${lbBtn('lbBack','Leave')}`);
  $('lbShare').onclick=()=>{if(navigator.share)navigator.share({title:'Play LUDU with me',url:link}).catch(()=>{});else navigator.clipboard.writeText(link).then(()=>showToast('Link copied'))};
- if(host)$('lbGo').onclick=()=>{if(n>1)net.room.update({started:true})};
+ if(host&&n>1){$('lbGo').onclick=()=>net.room.update({started:true,bots:false});if(n<4)$('lbBots').onclick=()=>net.room.update({started:true,bots:true})}
  $('lbBack').onclick=()=>{net.room.child('players/'+net.slot).set(null);leave()};
 }
-function startOnline(){
+function startOnline(d){
  net.started=true;$('lobby').remove();gameMode='ffa';
- createGame(4);
- players.forEach((p,i)=>{if(!net.seats[i])p.name='Bot '+(i+1)});
- update();draw();showToast(`You are ${N[players[net.slot].seat]}`);
+ net.order=d.bots?[0,1,2,3]:Object.keys(d.players).map(Number).sort();
+ net.me=net.order.indexOf(net.slot);
+ createGame(net.order.length);
+ players.forEach((p,i)=>{if(!net.seats[net.order[i]])p.name='Bot '+(i+1)});
+ update();draw();showToast(`You are ${N[players[net.me].seat]}`);
  net.replaying=true;
  net.room.child('log').on('child_added',s=>{net.events[s.key]=s.val();pump()});
  net.room.child('log').once('value').then(()=>setTimeout(()=>{pump().then(()=>{net.replaying=false;setInterval(drive,900)})},200));
@@ -1153,18 +1148,18 @@ function send(t,v){
 // Bots and disconnected friends are played by the first connected player.
 function drive(){
  if(finished||net.busy||net.pending)return;
- const here=i=>net.seats[i]&&net.seats[i].on,mine=turn===net.slot;
+ const here=i=>{const x=net.seats[net.order[i]];return x&&x.on},mine=turn===net.me;
  if(mine){if(awaiting&&legal.length===1)send('m',legal[0]);return}
- if(here(turn)||[0,1,2,3].find(here)!==net.slot)return;
+ if(here(turn)||[0,1,2,3].find(here)!==net.me)return;
  if(awaiting)send('m',chooseBotMove());else send('r',smartRoll(turn));
 }
 function tap(t,i){
- if(turn!==net.slot||net.busy){showToast('Wait for your turn');return}
+ if(turn!==net.me||net.busy){showToast('Wait for your turn');return}
  if(t==='r'){if(!awaiting)send('r',smartRoll(turn))}else if(awaiting&&legal.includes(i))send('m',i);
 }
 {const b=document.createElement('button');b.type='button';b.className='primary';b.textContent='👥 PLAY WITH FRIENDS';b.style.marginTop='8px';b.onclick=friendsMenu;$('start').after(b)}
 if(new URLSearchParams(location.search).get('room'))setTimeout(()=>enterRoom(new URLSearchParams(location.search).get('room').toUpperCase().slice(0,6)),2300);
-window.ludu={draw,get ranked(){return ranked},get players(){return players},get turn(){return turn}};
+window.ludu={get me(){return net&&net.started?net.me:null},draw,get ranked(){return ranked},get players(){return players},get turn(){return turn}};
 })();
 </script>
 <button id="rpBtn" style="position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:9998;border:0;border-radius:12px;padding:10px 14px;background:#1b2452;color:#fff;font-weight:700">Report</button>
@@ -1226,6 +1221,33 @@ setInterval(()=>{
   wrap.appendChild(d);
  });
 },400);
+})();
+</script>
+<style>
+#turnBar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:14;pointer-events:none;padding:11px 22px;border-radius:99px;font:900 17px system-ui;color:#fff;white-space:nowrap;box-shadow:0 6px 20px #0005;display:none}
+#turnBar.mine{animation:turnPulse .9s ease-in-out infinite}
+#turnGlow{position:absolute;width:40%;height:40%;z-index:4;pointer-events:none;box-sizing:border-box;border:6px solid;border-radius:8px;animation:turnPulse2 1s ease-in-out infinite;display:none}
+body.waiting .die-btn.ready::after{display:none}
+@keyframes turnPulse{50%{transform:translateX(-50%) scale(1.09)}}
+@keyframes turnPulse2{50%{opacity:.25}}
+</style>
+<div id="turnBar"></div>
+<script>
+(()=>{
+const bar=document.getElementById('turnBar'),glow=document.createElement('div');glow.id='turnGlow';
+document.querySelector('.board-wrap').appendChild(glow);
+const names=['Red','Green','Yellow','Blue'],cols=['#d93a4d','#148a55','#a87700','#2f6fd6'],pos=[[0,0],[60,0],[60,60],[0,60]];
+setInterval(()=>{
+ const p=ludu.players[ludu.turn],hidden=id=>document.getElementById(id).classList.contains('hidden');
+ const show=p&&hidden('setup')&&hidden('finish')&&!document.getElementById('lobby');
+ bar.style.display=glow.style.display=show?'block':'none';
+ if(!show)return;
+ const me=ludu.me,mine=me===null?!p.isBot:me===ludu.turn;
+ bar.textContent=me===null?`${names[p.seat]}’s turn`:mine?`YOUR TURN (${names[p.seat]})`:`Wait: ${names[p.seat]} is playing`;
+ bar.style.background=cols[p.seat];bar.classList.toggle('mine',mine);
+ document.body.classList.toggle('waiting',!mine);
+ glow.style.borderColor=cols[p.seat];glow.style.left=pos[p.seat][0]+'%';glow.style.top=pos[p.seat][1]+'%';
+},200);
 })();
 </script>
 </body>
