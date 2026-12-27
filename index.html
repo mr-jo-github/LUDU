@@ -1059,7 +1059,7 @@ setInterval(()=>{if(players.length&&!finished&&!paused)saveTempMemory();},4000);
 syncSetupResumeButton();
 draw();
 let net=null;
-const VER=4;
+const VER=5;
 const FB={apiKey:"AIzaSyBcgpeZ3UV7glTudksHSNRA1bp9toL63p4",authDomain:"ludu-62eb3.firebaseapp.com",databaseURL:"https://ludu-62eb3-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"ludu-62eb3",appId:"1:683858244612:web:5cdf3c1a544ae507f4f151"};
 async function fbStart(){
  if(!window.firebase)for(const m of ['app','auth','database'])await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`https://www.gstatic.com/firebasejs/10.12.2/firebase-${m}-compat.js`;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
@@ -1127,6 +1127,7 @@ function startOnline(d){
  setView((7-players[net.me].seat)%4);
  players.forEach((p,i)=>{if(!net.seats[net.order[i]])p.name='Bot '+(i+1)});
  update();draw();showToast(`You are ${N[players[net.me].seat]}`);
+ socialStart();
  net.replaying=true;
  net.room.child('log').on('child_added',s=>{net.events[s.key]=s.val();pump()});
  net.room.child('log').once('value').then(()=>setTimeout(()=>{pump().then(()=>{net.replaying=false;setInterval(drive,900)})},200));
@@ -1165,9 +1166,72 @@ function tap(t,i){
  if(turn!==net.me||net.busy){showToast('Wait for your turn');return}
  if(t==='r'){if(!awaiting)send('r',smartRoll(turn))}else if(awaiting&&legal.includes(i))send('m',i);
 }
-{const b=document.createElement('button');b.type='button';b.className='primary';b.textContent='👥 PLAY WITH FRIENDS (v4)';b.style.marginTop='8px';b.onclick=friendsMenu;$('start').after(b)}
+{const b=document.createElement('button');b.type='button';b.className='primary';b.textContent='👥 PLAY WITH FRIENDS (v5)';b.style.marginTop='8px';b.onclick=friendsMenu;$('start').after(b)}
 if(new URLSearchParams(location.search).get('room'))setTimeout(()=>enterRoom(new URLSearchParams(location.search).get('room').toUpperCase().slice(0,6)),2300);
-window.ludu={get view(){return view},get me(){return net&&net.started?net.me:null},draw,get ranked(){return ranked},get players(){return players},get turn(){return turn}};
+const EMO=['😂','😡','😭','👏','🔥','🎲'],THROW=['🍅','❤️'];
+function socialStart(){
+ const room=net.room,me=net.slot,box=document.createElement('div');box.id='social';
+ box.innerHTML=`<button id="micBtn" aria-label="Voice chat">🎤<small>Join</small></button><button id="emoBtn" aria-label="Reactions">😀</button><div id="emoTray" hidden></div>`;
+ document.body.appendChild(box);
+ // Reactions
+ const tray=$('emoTray');let last=0;
+ const where=i=>[[20,20],[80,20],[80,80],[20,80]][(players[i].seat+view)%4];
+ function show(e){
+  const from=net.order.indexOf(e.f),to=net.order.indexOf(e.to),ch=e.to<0?EMO[e.e]:THROW[e.e];if(from<0||!ch)return;
+  const el=document.createElement('div');el.className='fx';el.textContent=ch;
+  const a=where(from),b=to<0?a:where(to);el.style.left=a[0]+'%';el.style.top=a[1]+'%';
+  document.querySelector('.board-wrap').appendChild(el);
+  const move=to<0?[{transform:'translate(-50%,-50%) scale(0)'},{transform:'translate(-50%,-90%) scale(1.5)',offset:.2},{transform:'translate(-50%,-70%) scale(1.2)',offset:.8},{transform:'translate(-50%,-150%) scale(1)',opacity:0}]
+   :[{left:a[0]+'%',top:a[1]+'%',transform:'translate(-50%,-50%) rotate(0)'},{left:b[0]+'%',top:b[1]+'%',transform:'translate(-50%,-50%) rotate(720deg)',offset:.45},{left:b[0]+'%',top:b[1]+'%',transform:'translate(-50%,-50%) rotate(720deg) scale(2.2)',offset:.6},{left:b[0]+'%',top:b[1]+'%',transform:'translate(-50%,-50%) rotate(720deg) scale(1.6)',opacity:0}];
+  el.animate(move,{duration:2200,fill:'forwards'}).onfinish=()=>el.remove();
+ }
+ const fire=(e,to)=>{tray.hidden=true;if(Date.now()-last<2000)return;last=Date.now();room.child('fx/'+me+'_'+last).set({f:me,e,to})};
+ const add=(label,cls,fn)=>{const b=document.createElement('button');b.textContent=label;b.className=cls;b.onclick=fn;tray.appendChild(b)};
+ EMO.forEach((c,i)=>add(c,'e',()=>fire(i,-1)));
+ net.order.forEach((slot,i)=>{if(slot!==me&&net.seats[slot])THROW.forEach((c,k)=>add(`${c} → ${N[players[i].seat]}`,'t',()=>fire(k,slot)))});
+ $('emoBtn').onclick=()=>tray.hidden=!tray.hidden;
+ room.child('fx').once('value').then(s=>{const old=Object.keys(s.val()||{});room.child('fx').on('child_added',x=>{if(!old.includes(x.key))show(x.val())})});
+ // Voice: a direct audio link between every two players who joined
+ let mic=null,id=0,voices={},signals={};const peers={};
+ const mine=()=>room.child('voice/'+me);
+ async function ready(pc){
+  if(pc.iceGatheringState!=='complete')await new Promise(ok=>{pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete')ok()});setTimeout(ok,3000)});
+  return pc.localDescription.sdp;
+ }
+ function sync(){
+  if(!mic)return;
+  for(let o=0;o<4;o++){
+   if(o===me)continue;
+   const their=voices[o]&&voices[o].id,low=Math.min(me,o),pair=low+'_'+Math.max(me,o);
+   const k=their?(me===low?id+'-'+their:their+'-'+id):'';
+   let p=peers[o];
+   if(p&&p.k!==k){p.pc.close();p.audio.remove();delete peers[o];p=null}
+   if(!their)continue;
+   if(!p){
+    const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]}),audio=document.createElement('audio');
+    audio.autoplay=true;audio.playsInline=true;box.appendChild(audio);
+    pc.ontrack=e=>{audio.srcObject=e.streams[0];audio.play().catch(()=>{})};
+    pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')showToast('Voice could not connect on this network')};
+    mic.getTracks().forEach(t=>pc.addTrack(t,mic));
+    p=peers[o]={pc,k,audio};
+    if(me===low)pc.createOffer().then(d=>pc.setLocalDescription(d)).then(()=>ready(pc)).then(sdp=>room.child('rtc/'+pair+'/offer').set({k,sdp})).catch(()=>{});
+   }
+   const sig=signals[pair]||{};
+   if(me!==low&&sig.offer&&sig.offer.k===k&&!p.done){p.done=true;const pc=p.pc;pc.setRemoteDescription({type:'offer',sdp:sig.offer.sdp}).then(()=>pc.createAnswer()).then(d=>pc.setLocalDescription(d)).then(()=>ready(pc)).then(sdp=>room.child('rtc/'+pair+'/answer').set({k,sdp})).catch(()=>{})}
+   if(me===low&&sig.answer&&sig.answer.k===k&&!p.done){p.done=true;p.pc.setRemoteDescription({type:'answer',sdp:sig.answer.sdp}).catch(()=>{})}
+  }
+  net.peers=peers;
+ }
+ const label=(i,t)=>{$('micBtn').innerHTML=`${i}<small>${t}</small>`};
+ $('micBtn').onclick=async()=>{
+  if(mic){const t=mic.getAudioTracks()[0];t.enabled=!t.enabled;label(t.enabled?'🎙️':'🔇',t.enabled?'On':'Muted');mine().set({id,on:t.enabled});return}
+  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){showToast('Allow the microphone to use voice chat');return}
+  id=Date.now();label('🎙️','On');mine().onDisconnect().set(null);mine().set({id,on:true});sync();
+ };
+ room.child('voice').on('value',s=>{voices=s.val()||{};const live=net.order.filter(o=>o!==me&&voices[o]&&voices[o].on).map(o=>N[players[net.order.indexOf(o)].seat]);$('micBtn').dataset.live=live.length?'🔊 '+live.join(', '):'';sync()});
+ room.child('rtc').on('value',s=>{signals=s.val()||{};sync()});
+}
+window.ludu={get peers(){return net&&net.peers},get view(){return view},get me(){return net&&net.started?net.me:null},draw,get ranked(){return ranked},get players(){return players},get turn(){return turn}};
 })();
 </script>
 <button id="rpBtn" style="position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:9998;border:0;border-radius:12px;padding:10px 14px;background:#1b2452;color:#fff;font-weight:700">Report</button>
@@ -1283,6 +1347,18 @@ setInterval(()=>{
 #lobby .slot{border-radius:14px;padding:10px 0;background:#ffffff0d;border:1px dashed #ffffff30;font:700 11px system-ui;color:#8fa0c8}
 #lobby .slot b{display:block;font-size:24px}
 #lobby .slot.on{border:1px solid #6ee7a8;background:#6ee7a81f;color:#fff}
+</style>
+<style>
+#social button{font:800 22px system-ui;padding:0;border:1px solid #ffffff40;background:#1b2452;color:#fff;cursor:pointer}
+#micBtn,#emoBtn{position:fixed;bottom:calc(70px + env(safe-area-inset-bottom,0px));width:58px;height:58px;border-radius:50%;z-index:15;box-shadow:0 6px 18px #0004;padding:0}
+#micBtn{left:12px}#emoBtn{right:12px}
+#micBtn small{display:block;font-size:10px}
+#micBtn::after{content:attr(data-live);position:absolute;left:0;bottom:64px;font:800 12px system-ui;white-space:nowrap;color:#148a55}
+#emoTray{position:fixed;right:12px;bottom:calc(136px + env(safe-area-inset-bottom,0px));z-index:16;width:236px;padding:10px;border-radius:20px;background:#131f45f5;display:flex;flex-wrap:wrap;gap:8px}
+#emoTray[hidden]{display:none}
+#emoTray .e{width:66px;height:54px;border-radius:14px}
+#social #emoTray .t{flex:1 1 45%;height:44px;border-radius:12px;font-size:13px!important;white-space:nowrap}
+.fx{position:absolute;z-index:13;pointer-events:none;font-size:48px;line-height:1}
 </style>
 </body>
 </html>
