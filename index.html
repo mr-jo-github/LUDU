@@ -1060,7 +1060,7 @@ setInterval(()=>{if(players.length&&!finished&&!paused)saveTempMemory();},4000);
 syncSetupResumeButton();
 draw();
 let net=null;
-const VER=6;
+const VER=7;
 const FB={apiKey:"AIzaSyBcgpeZ3UV7glTudksHSNRA1bp9toL63p4",authDomain:"ludu-62eb3.firebaseapp.com",databaseURL:"https://ludu-62eb3-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"ludu-62eb3",appId:"1:683858244612:web:5cdf3c1a544ae507f4f151"};
 async function fbStart(){
  if(!window.firebase)for(const m of ['app','auth','database'])await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`https://www.gstatic.com/firebasejs/10.12.2/firebase-${m}-compat.js`;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
@@ -1185,7 +1185,7 @@ function tap(t,i){
  if(turn!==net.me||net.busy){showToast('Wait for your turn');return}
  if(t==='r'){if(!awaiting)send('r',smartRoll(turn))}else if(awaiting&&legal.includes(i))send('m',i);
 }
-{const b=document.createElement('button');b.type='button';b.className='primary';b.textContent='👥 PLAY WITH FRIENDS (v6)';b.style.marginTop='8px';b.onclick=friendsMenu;$('start').after(b)}
+{const b=document.createElement('button');b.type='button';b.className='primary';b.textContent='👥 PLAY WITH FRIENDS';b.style.marginTop='8px';b.onclick=friendsMenu;$('start').after(b)}
 invite=(new URLSearchParams(location.search).get('room')||'').toUpperCase().slice(0,6);
 if(invite)setTimeout(friendsMenu,2300);
 const EMO=['😂','😡','😭','👏','🔥','🎲'],THROW=['🍅','❤️'];
@@ -1417,5 +1417,30 @@ setInterval(()=>{
 #social #emoTray .t{flex:1 1 45%;height:44px;border-radius:12px;font-size:13px!important;white-space:nowrap}
 .fx{position:absolute;z-index:13;pointer-events:none;font-size:48px;line-height:1}
 </style>
+<style>
+#verTag{position:fixed;left:50%;top:calc(3px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9999;pointer-events:none;padding:2px 9px;border-radius:99px;background:#1b2452cc;color:#fff;font:700 11px system-ui}
+#verBar{position:fixed;left:50%;top:calc(24px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9999;display:none;align-items:center;gap:10px;white-space:nowrap;padding:8px 8px 8px 14px;border-radius:99px;background:#fff;color:#1b2452;box-shadow:0 6px 20px #0006;font:700 13px system-ui}
+#verBar button{border:0;border-radius:99px;padding:7px 14px;background:#ffb020;color:#2b1b00;font:800 13px system-ui}
+</style>
+<div id="verTag">v7</div>
+<div id="verBar">New version available<button type="button">Update</button></div>
+<script>
+(()=>{
+// Ask the website for its newest version, skipping the browser's saved copy.
+const VER=+document.getElementById('verTag').textContent.slice(1),bar=document.getElementById('verBar');
+let latest=VER;
+async function check(){
+ if(!location.protocol.startsWith('http')||!navigator.onLine)return;
+ try{
+  const text=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();
+  const m=text.match(/const VER=(\d+);/);if(m)latest=+m[1];
+ }catch(e){}
+}
+bar.querySelector('button').onclick=()=>{const q=new URLSearchParams(location.search);q.set('v',latest);location.replace(location.pathname+'?'+q)};
+// Offer the update only on the menu or room screen, never during a game.
+setInterval(()=>{const menu=!document.getElementById('setup').classList.contains('hidden')||document.getElementById('lobby');bar.style.display=latest>VER&&menu?'flex':'none'},500);
+check();document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+})();
+</script>
 </body>
 </html>
