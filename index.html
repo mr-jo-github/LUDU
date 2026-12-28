@@ -1078,7 +1078,7 @@ setInterval(()=>{if(players.length&&!finished&&!paused)saveTempMemory();},4000);
 syncSetupResumeButton();
 draw();
 let net=null;
-const VER=15;
+const VER=16;
 const FB={apiKey:"AIzaSyBcgpeZ3UV7glTudksHSNRA1bp9toL63p4",authDomain:"ludu-62eb3.firebaseapp.com",databaseURL:"https://ludu-62eb3-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"ludu-62eb3",appId:"1:683858244612:web:5cdf3c1a544ae507f4f151"};
 async function fbStart(){
  for(const m of ['app','auth','database'])if(!(window.firebase&&(m==='app'||firebase[m])))await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`https://www.gstatic.com/firebasejs/10.12.2/firebase-${m}-compat.js`;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('Online files did not load from gstatic.com. Check the internet, turn off any ad blocker, and open the game in Chrome or Safari.'))};document.head.appendChild(s)});
@@ -1441,7 +1441,7 @@ setInterval(()=>{
 #verBar{position:fixed;left:50%;top:calc(24px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9999;display:none;align-items:center;gap:10px;white-space:nowrap;padding:8px 8px 8px 14px;border-radius:99px;background:#fff;color:#1b2452;box-shadow:0 6px 20px #0006;font:700 13px system-ui}
 #verBar button{border:0;border-radius:99px;padding:7px 14px;background:#ffb020;color:#2b1b00;font:800 13px system-ui}
 </style>
-<div id="verTag" data-v="15">LUDU · v15.0</div>
+<div id="verTag" data-v="16">LUDU · v16.0</div>
 <div id="verBar">New version available<button type="button">Update</button></div>
 <script>
 (()=>{
@@ -1543,7 +1543,7 @@ el('proGo').onclick=async()=>{
 #setup .dev-footer img{border-radius:50%;border:2px solid #ffd75e;object-fit:cover}
 #socials{display:flex;justify-content:center;gap:14px;margin-top:14px}
 #socials button{display:flex;align-items:center;justify-content:center;padding:0;width:42px;height:42px;border-radius:50%;border:0;color:#fff;font:700 15px -apple-system,system-ui;box-shadow:0 5px 0 #081030}
-#proBtn{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top,0px));width:auto;min-height:36px;margin:0;padding:0 14px;border-radius:18px;font:700 13px -apple-system,system-ui;box-shadow:0 5px 0 #a85d00}
+#proBtn{position:absolute;z-index:30;right:12px;top:calc(12px + env(safe-area-inset-top,0px));width:auto;min-height:36px;margin:0;padding:0 14px;border-radius:18px;font:700 13px -apple-system,system-ui;box-shadow:0 5px 0 #a85d00}
 #setup .modal>button.primary:not(#start){margin-bottom:18px}
 @media (max-height:720px){#setup .modal{padding-top:44px;padding-bottom:22px}#setup h1{font-size:46px;margin:0}#dice{zoom:.75}#setup p{margin:4px 0 8px;font-size:12px}#setup .count{padding:8px 4px}#setup .count-grid{margin:6px 0 12px}#setup .modal>button.primary{min-height:46px;margin-top:10px}#setup .modal>button.primary:not(#start){min-height:42px;margin-bottom:12px}#setup .dev-footer{padding:5px 10px}#setup .dev-footer img{width:36px;height:36px}#socials{margin-top:10px}#socials button{width:36px;height:36px}}
 @keyframes drop{from{opacity:0;transform:translateY(-18px) scale(.8)}}
