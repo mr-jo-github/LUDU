@@ -984,6 +984,7 @@ const PAUSE_SMARTLINK = 'https://asiafilm.org/4/e7a28fe04fadc1ad12172d80abec7f9c
 let sponsorLaunchUntil=0;
 let lastAdAt=0;
 function openSponsorTab(url,autoCloseMs=10000){
+ if(window.isPro&&window.isPro())return;
  if(!url||!navigator.onLine)return; // no ad tab (and no error page) when offline
  sponsorLaunchUntil=Date.now()+2500;lastAdAt=Date.now();
  const a=document.createElement('a');
@@ -1077,7 +1078,7 @@ setInterval(()=>{if(players.length&&!finished&&!paused)saveTempMemory();},4000);
 syncSetupResumeButton();
 draw();
 let net=null;
-const VER=12;
+const VER=13;
 const FB={apiKey:"AIzaSyBcgpeZ3UV7glTudksHSNRA1bp9toL63p4",authDomain:"ludu-62eb3.firebaseapp.com",databaseURL:"https://ludu-62eb3-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"ludu-62eb3",appId:"1:683858244612:web:5cdf3c1a544ae507f4f151"};
 async function fbStart(){
  for(const m of ['app','auth','database'])if(!(window.firebase&&(m==='app'||firebase[m])))await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`https://www.gstatic.com/firebasejs/10.12.2/firebase-${m}-compat.js`;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('Online files did not load from gstatic.com. Check the internet, turn off any ad blocker, and open the game in Chrome or Safari.'))};document.head.appendChild(s)});
@@ -1110,7 +1111,7 @@ function step(name,job){
 }
 // 5-second sponsor banner, sandboxed so the ad cannot take over the game page.
 function sponsorScreen(){
- if(!navigator.onLine)return Promise.resolve();
+ if(!navigator.onLine||(window.isPro&&window.isPro()))return Promise.resolve();
  return new Promise(done=>{
   const d=document.createElement('div');d.id='sponsor';
   d.innerHTML='<small>SPONSORED</small><iframe width="300" height="250" scrolling="no" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe><p></p>';
@@ -1290,7 +1291,7 @@ function socialStart(){
  room.child('voice').on('value',s=>{voices=s.val()||{};const live=net.order.filter(o=>o!==me&&voices[o]&&voices[o].on).map(o=>N[players[net.order.indexOf(o)].seat]);net.live=net.order.filter(o=>voices[o]&&voices[o].on);sync()});
  room.child('rtc').on('value',s=>{signals=s.val()||{};sync()});
 }
-window.ludu={get team(){return teamMode()},get live(){return net&&net.live||[]},get order(){return net&&net.order||[]},get peers(){return net&&net.peers},get view(){return view},get me(){return net&&net.started?net.me:null},draw,get ranked(){return ranked},get players(){return players},get turn(){return turn}};
+window.ludu={fb:()=>fbStart(),get team(){return teamMode()},get live(){return net&&net.live||[]},get order(){return net&&net.order||[]},get peers(){return net&&net.peers},get view(){return view},get me(){return net&&net.started?net.me:null},draw,get ranked(){return ranked},get players(){return players},get turn(){return turn}};
 })();
 </script>
 <button id="rpBtn" style="position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:9998;border:0;border-radius:12px;padding:10px 14px;background:#1b2452;color:#fff;font-weight:700">Report</button>
@@ -1440,7 +1441,7 @@ setInterval(()=>{
 #verBar{position:fixed;left:50%;top:calc(24px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9999;display:none;align-items:center;gap:10px;white-space:nowrap;padding:8px 8px 8px 14px;border-radius:99px;background:#fff;color:#1b2452;box-shadow:0 6px 20px #0006;font:700 13px system-ui}
 #verBar button{border:0;border-radius:99px;padding:7px 14px;background:#ffb020;color:#2b1b00;font:800 13px system-ui}
 </style>
-<div id="verTag" data-v="12">LUDU · v12.0</div>
+<div id="verTag" data-v="13">LUDU · v13.0</div>
 <div id="verBar">New version available<button type="button">Update</button></div>
 <script>
 (()=>{
@@ -1458,6 +1459,64 @@ bar.querySelector('button').onclick=()=>{const q=new URLSearchParams(location.se
 // Offer the update only on the menu or room screen, never during a game.
 setInterval(()=>{const menu=!document.getElementById('setup').classList.contains('hidden')||document.getElementById('lobby');bar.style.display=latest>VER&&menu?'flex':'none'},500);
 check();document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+})();
+</script>
+<style>
+#proBtn{display:block;width:100%;margin-top:8px;min-height:44px;border:0;border-radius:14px;font:800 14px system-ui;background:linear-gradient(135deg,#ffd75e,#ff9f1c);color:#2b1b00;cursor:pointer}
+#proBox{position:fixed;inset:0;z-index:9800;display:none;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;background:#0a1230e6}
+#proBox .card{width:min(340px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:20px;border-radius:24px;background:linear-gradient(165deg,#23407f,#131f45);color:#fff;text-align:center;font:600 14px/1.5 system-ui;display:flex;flex-direction:column;gap:10px}
+#proBox h2{margin:0;font-size:22px}
+#proBox .pay{padding:10px;border-radius:14px;background:#ffffff14}
+#proBox b{color:#ffd75e}
+#proBox a,#proBox button,#proBox input{box-sizing:border-box;width:100%;padding:12px;border-radius:12px;border:0;font:800 14px system-ui;text-align:center;text-decoration:none}
+#proBox a{display:block;margin-top:6px;background:#25d366;color:#06290f}
+#proBox input{background:#0b1433;color:#fff;border:1px solid #ffffff40;text-transform:uppercase;letter-spacing:2px;user-select:text;-webkit-user-select:text}
+#proBox button{background:#ffffff22;color:#fff;cursor:pointer}
+#proBox #proGo{background:linear-gradient(135deg,#ffd75e,#ff9f1c);color:#2b1b00}
+</style>
+<div id="proBox"><div class="card">
+<h2>⭐ LUDU Pro</h2>
+<div>No ads for 1 year · <b>৳118.50</b> · one device</div>
+<div class="pay">1. bKash <b>Send Money</b> to <b>01712342104</b><br><button type="button" id="proCopy">Copy number</button></div>
+<div class="pay">2. Send us your transaction ID<br><a href="https://wa.me/o0allen0o?s=p" target="_blank" rel="noopener">Open WhatsApp</a></div>
+<div>3. Enter the code we send you</div>
+<input id="proCode" maxlength="14" placeholder="LUDU-XXXX-XXXX" autocomplete="off">
+<button type="button" id="proGo">Activate</button>
+<div id="proMsg" role="status"></div>
+<button type="button" id="proClose">Close</button>
+</div></div>
+<script>
+(()=>{
+const el=id=>document.getElementById(id),KEY='luduPro';
+const saved=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}};
+window.isPro=()=>{const p=saved();return !!p&&Date.now()<p.until};
+const btn=document.createElement('button');btn.type='button';btn.id='proBtn';
+el('start').parentNode.insertBefore(btn,el('start').nextSibling);
+const label=()=>{btn.textContent=isPro()?'⭐ PRO until '+new Date(saved().until).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'⭐ GO PRO · No ads'};
+label();
+btn.onclick=()=>{el('proMsg').textContent=isPro()?'Pro is active on this device.':'';el('proBox').style.display='flex'};
+el('proClose').onclick=()=>el('proBox').style.display='none';
+el('proCopy').onclick=()=>navigator.clipboard.writeText('01712342104').then(()=>el('proCopy').textContent='Copied ✓').catch(()=>{});
+el('proGo').onclick=async()=>{
+ const code=el('proCode').value.trim().toUpperCase(),msg=t=>el('proMsg').textContent=t;
+ if(!/^LUDU-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)){msg('Type the code like LUDU-AB12-CD34.');return}
+ el('proGo').disabled=true;msg('Checking…');
+ try{
+  const job=(async()=>{
+   const {uid,db}=await ludu.fb(),ref=db.ref('codes/'+code);
+   let d=(await ref.once('value')).val();
+   if(!d)return 'This code is not valid.';
+   if(d.uid&&d.uid!==uid)return 'This code is already used on another device.';
+   if(!d.uid){await ref.set({days:d.days,uid,at:firebase.database.ServerValue.TIMESTAMP});d=(await ref.once('value')).val()}
+   const until=d.at+d.days*86400000;
+   if(Date.now()>=until)return 'This code has expired.';
+   localStorage.setItem(KEY,JSON.stringify({code,until}));label();
+   return 'Pro activated. Ads are off 🎉';
+  })();
+  msg(await Promise.race([job,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),20000))]));
+ }catch(e){msg('Could not check the code. Check your internet and try again.')}
+ el('proGo').disabled=false;
+};
 })();
 </script>
 </body>
