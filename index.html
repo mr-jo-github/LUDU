@@ -662,7 +662,7 @@ function restoreTempMemory(){
   $('finish').classList.add('hidden');$('setup').classList.add('hidden');$('modeConfirm').classList.add('hidden');closeMenu();
   update();draw();
   showToast('Resumed saved game');
-  if(players[turn]?.isBot&&!awaiting)setTimeout(botTurn,650);
+  if(players[turn]?.isBot)setTimeout(()=>{if(awaiting)moveToken(chooseBotMove());else botTurn()},650);
   return true;
  }catch(e){return false}
 }
@@ -999,7 +999,7 @@ function setPaused(val){
  $('pauseOverlay').classList.toggle('hidden',!paused);
  $('pauseToggle').textContent=paused?'▶ Play':'⏸ Pause';
  update();
- if(!paused&&players[turn]?.isBot&&!animating&&!awaiting)setTimeout(botTurn,450);
+ if(!paused&&players[turn]?.isBot&&!animating)setTimeout(()=>{if(awaiting)moveToken(chooseBotMove());else botTurn()},450);
 }
 $('pauseToggle').addEventListener('click',()=>{sound('click');closeMenu();setPaused(!paused)});
 $('resumeBtn').addEventListener('click',()=>{
@@ -1078,7 +1078,7 @@ setInterval(()=>{if(players.length&&!finished&&!paused)saveTempMemory();},4000);
 syncSetupResumeButton();
 draw();
 let net=null;
-const VER=22;
+const VER=23;
 const FB={apiKey:"AIzaSyBcgpeZ3UV7glTudksHSNRA1bp9toL63p4",authDomain:"ludu-62eb3.firebaseapp.com",databaseURL:"https://ludu-62eb3-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"ludu-62eb3",appId:"1:683858244612:web:5cdf3c1a544ae507f4f151"};
 async function fbStart(){
  for(const m of ['app','auth','database'])if(!(window.firebase&&(m==='app'||firebase[m])))await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`https://www.gstatic.com/firebasejs/10.12.2/firebase-${m}-compat.js`;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('Online files did not load from gstatic.com. Check the internet, turn off any ad blocker, and open the game in Chrome or Safari.'))};document.head.appendChild(s)});
@@ -1441,7 +1441,7 @@ setInterval(()=>{
 #verBar{position:fixed;left:50%;top:calc(24px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9999;display:none;align-items:center;gap:10px;white-space:nowrap;padding:8px 8px 8px 14px;border-radius:99px;background:#fff;color:#1b2452;box-shadow:0 6px 20px #0006;font:700 13px system-ui}
 #verBar button{border:0;border-radius:99px;padding:7px 14px;background:#ffb020;color:#2b1b00;font:800 13px system-ui}
 </style>
-<div id="verTag" data-v="22">LUDU · v22.0</div>
+<div id="verTag" data-v="23">LUDU · v23.0</div>
 <div id="verBar">New version available<button type="button">Update</button></div>
 <script>
 (()=>{
@@ -1679,6 +1679,34 @@ const sync=()=>{
  resume.parentNode.insertBefore(d,resume);
 };
 new MutationObserver(sync).observe(overlay,{attributes:true,attributeFilter:['class']});sync();
+})();
+</script>
+<style>
+#netBar{position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9750;display:none;width:max-content;max-width:92vw;box-sizing:border-box;padding:8px 14px;border-radius:99px;background:#fff3cd;color:#5c4100;font:600 12px system-ui;box-shadow:0 6px 18px #0005;text-align:center}
+#netBox{position:fixed;inset:0;z-index:9900;display:none;align-items:center;justify-content:center;padding:20px;background:#0a1230d9;font-family:system-ui}
+#netBox div{width:min(300px,100%);padding:22px;border-radius:22px;background:#fff;color:#17224d;text-align:center}
+#netBox button{width:100%;margin-top:12px;padding:12px;border:0;border-radius:14px;background:#17224d;color:#fff;font:700 15px system-ui}
+#netBox button+button{background:#e8ecf5;color:#17224d}
+</style>
+<div id="netBar" role="status">📡 No internet. You can still play offline.</div>
+<div id="netBox"><div role="alertdialog"><h3>Internet needed</h3><p>Connect to the internet for this.</p><button type="button">Try again</button><button type="button">Close</button></div></div>
+<script>
+(()=>{
+const bar=document.getElementById('netBar'),box=document.getElementById('netBox'),setup=document.getElementById('setup');
+let wanted=null;
+setInterval(()=>bar.style.display=!navigator.onLine&&!setup.classList.contains('hidden')?'block':'none',600);
+// Play with friends and Go Pro need a connection.
+document.addEventListener('click',e=>{
+ const b=e.target.closest('#proBtn,#setup button.primary:not(#start)');
+ if(!b||navigator.onLine||!(b.id==='proBtn'||/FRIENDS/.test(b.textContent)))return;
+ if(b.id==='proBtn'&&window.isPro&&window.isPro())return;
+ e.stopPropagation();e.preventDefault();wanted=b;box.style.display='flex';
+},true);
+const [again,close]=box.querySelectorAll('button');
+close.onclick=()=>box.style.display='none';
+again.onclick=()=>{if(navigator.onLine){box.style.display='none';if(wanted)wanted.click()}else again.textContent='Still offline. Try again'};
+// Keeps a copy of the game on the phone for playing without internet (needs sw.js beside this file).
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script>
 </body>
