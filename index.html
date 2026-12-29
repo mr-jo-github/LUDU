@@ -481,7 +481,7 @@ function draw(){
   if(isLegal){
    ctx.save();
    ctx.beginPath();ctx.ellipse(0,4,29,21,0,0,Math.PI*2);
-   ctx.strokeStyle='#172554';ctx.lineWidth=3.5;ctx.setLineDash([6,4]);ctx.stroke();
+   const night=document.body.classList.contains('dark');ctx.strokeStyle=night?'#ffe45c':'#172554';ctx.lineWidth=night?4.5:3.5;if(night){ctx.shadowColor='#ffe45c';ctx.shadowBlur=14}ctx.setLineDash([6,4]);ctx.stroke();
    ctx.restore();
   }
 
@@ -1078,7 +1078,7 @@ setInterval(()=>{if(players.length&&!finished&&!paused)saveTempMemory();},4000);
 syncSetupResumeButton();
 draw();
 let net=null;
-const VER=19;
+const VER=22;
 const FB={apiKey:"AIzaSyBcgpeZ3UV7glTudksHSNRA1bp9toL63p4",authDomain:"ludu-62eb3.firebaseapp.com",databaseURL:"https://ludu-62eb3-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"ludu-62eb3",appId:"1:683858244612:web:5cdf3c1a544ae507f4f151"};
 async function fbStart(){
  for(const m of ['app','auth','database'])if(!(window.firebase&&(m==='app'||firebase[m])))await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`https://www.gstatic.com/firebasejs/10.12.2/firebase-${m}-compat.js`;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('Online files did not load from gstatic.com. Check the internet, turn off any ad blocker, and open the game in Chrome or Safari.'))};document.head.appendChild(s)});
@@ -1441,7 +1441,7 @@ setInterval(()=>{
 #verBar{position:fixed;left:50%;top:calc(24px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9999;display:none;align-items:center;gap:10px;white-space:nowrap;padding:8px 8px 8px 14px;border-radius:99px;background:#fff;color:#1b2452;box-shadow:0 6px 20px #0006;font:700 13px system-ui}
 #verBar button{border:0;border-radius:99px;padding:7px 14px;background:#ffb020;color:#2b1b00;font:800 13px system-ui}
 </style>
-<div id="verTag" data-v="19">LUDU · v19.0</div>
+<div id="verTag" data-v="22">LUDU · v22.0</div>
 <div id="verBar">New version available<button type="button">Update</button></div>
 <script>
 (()=>{
@@ -1650,5 +1650,36 @@ box.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
 .board-wrap[data-view="3"] .corner-die.seat-3{top:auto!important;right:auto!important;bottom:2%!important;left:calc(100% + 14px)!important}
 }
 </style>
+<style>
+/* Dark mode: bright yellow markers on the die in play */
+body.dark .die-btn.ready,body.dark .corner-die:not(.dim) .die-btn{border:3px solid #ffe45c!important;box-shadow:0 0 0 3px #ffe45c55,0 0 18px #ffe45c!important}
+body.dark .die-btn.ready::after{border-color:#ffe45c!important;opacity:1}
+</style>
+<style>
+/* Wide screens: top dice line up with the top of the board */
+@media (min-aspect-ratio:7/5) and (min-height:650px),(min-aspect-ratio:17/10){body .board-wrap:not([data-view]) .corner-die.seat-0,body .board-wrap[data-view="0"] .corner-die.seat-0,body .board-wrap:not([data-view]) .corner-die.seat-1,body .board-wrap[data-view="0"] .corner-die.seat-1,body .board-wrap[data-view="1"] .corner-die.seat-0,body .board-wrap[data-view="1"] .corner-die.seat-3,body .board-wrap[data-view="2"] .corner-die.seat-2,body .board-wrap[data-view="2"] .corner-die.seat-3,body .board-wrap[data-view="3"] .corner-die.seat-1,body .board-wrap[data-view="3"] .corner-die.seat-2{top:2%!important}}
+</style>
+<style>
+#pauseAd{display:flex;flex-direction:column;align-items:center;gap:4px;margin:10px 0 28px;font:600 11px system-ui;color:#8190b0}
+#pauseAd iframe{border:0;width:300px;height:250px;max-width:100%}
+#pauseOverlay .pause-card:has(#pauseAd){max-height:96dvh;overflow:auto;box-sizing:border-box;padding-left:10px;padding-right:10px;width:min(360px,96vw)}
+@media (orientation:landscape) and (max-height:560px){#pauseOverlay .pause-card:has(#pauseAd){width:min(600px,96vw);display:grid;grid-template-columns:300px 1fr;column-gap:24px;align-items:center}#pauseOverlay .pause-card #pauseAd{grid-column:1;grid-row:1/span 6;margin:0}#pauseOverlay .pause-card:has(#pauseAd)>:not(#pauseAd){grid-column:2}}
+</style>
+<script>
+(()=>{
+// Banner on the pause screen, sandboxed like the sponsor screen. Resume never waits for it.
+const overlay=document.getElementById('pauseOverlay'),resume=document.getElementById('resumeBtn');
+const sync=()=>{
+ const open=!overlay.classList.contains('hidden'),ad=document.getElementById('pauseAd');
+ if(!open||(window.isPro&&window.isPro())||!navigator.onLine){if(ad)ad.remove();return}
+ if(ad)return;
+ const d=document.createElement('div'),end='</scr'+'ipt>';d.id='pauseAd';
+ d.innerHTML='<span>Sponsored</span><iframe scrolling="no" title="Sponsored" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>';
+ d.querySelector('iframe').srcdoc="<body style='margin:0'><script>atOptions={key:'25dce45ae207893d8c2df76dfb3d5fdd',format:'iframe',height:250,width:300,params:{}};"+end+"<script data-cfasync='false' src='https://bicea.org/22/25dce45ae207893d8c2df76dfb3d5fdd'>"+end;
+ resume.parentNode.insertBefore(d,resume);
+};
+new MutationObserver(sync).observe(overlay,{attributes:true,attributeFilter:['class']});sync();
+})();
+</script>
 </body>
 </html>
