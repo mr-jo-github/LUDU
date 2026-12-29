@@ -657,7 +657,7 @@ function restoreTempMemory(){
   $('finish').classList.add('hidden');$('setup').classList.add('hidden');$('modeConfirm').classList.add('hidden');closeMenu();
   update();draw();
   showToast('Resumed saved game');
-  if(players[turn]?.isBot&&!awaiting)setTimeout(botTurn,650);
+  if(players[turn]?.isBot)setTimeout(()=>{if(awaiting)moveToken(chooseBotMove());else botTurn()},650);
   return true;
  }catch(e){return false}
 }
@@ -983,7 +983,7 @@ function setPaused(val){
  $('pauseOverlay').classList.toggle('hidden',!paused);
  $('pauseToggle').textContent=paused?'▶ Play':'⏸ Pause';
  update();
- if(!paused&&players[turn]?.isBot&&!animating&&!awaiting)setTimeout(botTurn,450);
+ if(!paused&&players[turn]?.isBot&&!animating)setTimeout(()=>{if(awaiting)moveToken(chooseBotMove());else botTurn()},450);
 }
 $('pauseToggle').addEventListener('click',()=>{sound('click');closeMenu();setPaused(!paused)});
 $('resumeBtn').addEventListener('click',()=>{
@@ -1501,5 +1501,21 @@ body.dark .die-btn.ready::after{border-color:#ffe45c!important;opacity:1}
 /* Wide screens: top dice line up with the top of the board */
 @media (min-aspect-ratio:7/5) and (min-height:650px),(min-aspect-ratio:17/10){body .board-wrap:not([data-view]) .corner-die.seat-0,body .board-wrap[data-view="0"] .corner-die.seat-0,body .board-wrap:not([data-view]) .corner-die.seat-1,body .board-wrap[data-view="0"] .corner-die.seat-1,body .board-wrap[data-view="1"] .corner-die.seat-0,body .board-wrap[data-view="1"] .corner-die.seat-3,body .board-wrap[data-view="2"] .corner-die.seat-2,body .board-wrap[data-view="2"] .corner-die.seat-3,body .board-wrap[data-view="3"] .corner-die.seat-1,body .board-wrap[data-view="3"] .corner-die.seat-2{top:2%!important}}
 </style>
+<style>#setup .modal{overflow:hidden auto;scrollbar-width:none}#setup .modal::-webkit-scrollbar{display:none}</style>
+<script>
+(()=>{
+// Shrink or enlarge the menu so all of it fits the window, with no scrolling.
+const setup=document.getElementById('setup'),m=setup.querySelector('.modal');let last='';
+function fit(){
+ if(setup.classList.contains('hidden')){last='';return}
+ const key=innerWidth+'x'+innerHeight+':'+[...m.children].map(c=>c.offsetParent?c.offsetHeight:0).join();
+ if(key===last)return;last=key;
+ m.style.zoom=1;m.style.height='auto';m.style.maxHeight='none';
+ const need=m.offsetHeight,most=innerWidth>=900?1.3:1,z=Math.min(most,innerHeight/need,innerWidth/340);
+ m.style.zoom=z;m.style.height=innerHeight/z+'px';
+}
+setInterval(fit,200);addEventListener('resize',fit);fit();
+})();
+</script>
 </body>
 </html>
