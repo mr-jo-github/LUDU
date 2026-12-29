@@ -463,7 +463,7 @@ function draw(){
  drawItems.sort((a,b)=>(a.tok.at||0)-(b.tok.at||0));
  drawItems.forEach(({pl,pi,tok,ti,x,y,stackLen})=>{
   const isLegal=legal.includes(ti)&&pi===mv(turn);
-  const sc=(tok.homeFx?1.24:(isLegal?1.08:1))*(stackLen>2?.86:1);
+  const sc=(tok.homeFx?1.24:(isLegal?1.08:1))*(stackLen>2?.86:1)*(tok.step<0?1.45:1); // bigger while waiting in base
   const baseCol=C[pl.seat],darkCol=D[pl.seat],lightCol=L[pl.seat];
   const isTopSeat=(pl.seat===0||pl.seat===1);
   const [vx,vy]=gutiVector(pl,tok);
@@ -1078,7 +1078,7 @@ setInterval(()=>{if(players.length&&!finished&&!paused)saveTempMemory();},4000);
 syncSetupResumeButton();
 draw();
 let net=null;
-const VER=16;
+const VER=18;
 const FB={apiKey:"AIzaSyBcgpeZ3UV7glTudksHSNRA1bp9toL63p4",authDomain:"ludu-62eb3.firebaseapp.com",databaseURL:"https://ludu-62eb3-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"ludu-62eb3",appId:"1:683858244612:web:5cdf3c1a544ae507f4f151"};
 async function fbStart(){
  for(const m of ['app','auth','database'])if(!(window.firebase&&(m==='app'||firebase[m])))await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`https://www.gstatic.com/firebasejs/10.12.2/firebase-${m}-compat.js`;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('Online files did not load from gstatic.com. Check the internet, turn off any ad blocker, and open the game in Chrome or Safari.'))};document.head.appendChild(s)});
@@ -1268,7 +1268,7 @@ function socialStart(){
    if(p&&p.k!==k){p.pc.close();p.audio.remove();delete peers[o];p=null}
    if(!their)continue;
    if(!p){
-    const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]}),audio=document.createElement('audio');
+    const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:['turn:free.expressturn.com:3478?transport=udp','turn:free.expressturn.com:3478?transport=tcp'],username:'000000002113892913',credential:'1ZnpaioElJiVKu4kTid5HpWsx8Q='}]}),audio=document.createElement('audio');
     audio.autoplay=true;audio.playsInline=true;box.appendChild(audio);
     pc.ontrack=e=>{audio.srcObject=e.streams[0];audio.play().catch(()=>{})};
     pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')showToast('Voice could not connect on this network')};
@@ -1441,7 +1441,7 @@ setInterval(()=>{
 #verBar{position:fixed;left:50%;top:calc(24px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9999;display:none;align-items:center;gap:10px;white-space:nowrap;padding:8px 8px 8px 14px;border-radius:99px;background:#fff;color:#1b2452;box-shadow:0 6px 20px #0006;font:700 13px system-ui}
 #verBar button{border:0;border-radius:99px;padding:7px 14px;background:#ffb020;color:#2b1b00;font:800 13px system-ui}
 </style>
-<div id="verTag" data-v="16">LUDU · v16.0</div>
+<div id="verTag" data-v="18">LUDU · v18.0</div>
 <div id="verBar">New version available<button type="button">Update</button></div>
 <script>
 (()=>{
