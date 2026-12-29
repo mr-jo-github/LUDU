@@ -1078,7 +1078,7 @@ setInterval(()=>{if(players.length&&!finished&&!paused)saveTempMemory();},4000);
 syncSetupResumeButton();
 draw();
 let net=null;
-const VER=18;
+const VER=19;
 const FB={apiKey:"AIzaSyBcgpeZ3UV7glTudksHSNRA1bp9toL63p4",authDomain:"ludu-62eb3.firebaseapp.com",databaseURL:"https://ludu-62eb3-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"ludu-62eb3",appId:"1:683858244612:web:5cdf3c1a544ae507f4f151"};
 async function fbStart(){
  for(const m of ['app','auth','database'])if(!(window.firebase&&(m==='app'||firebase[m])))await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`https://www.gstatic.com/firebasejs/10.12.2/firebase-${m}-compat.js`;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('Online files did not load from gstatic.com. Check the internet, turn off any ad blocker, and open the game in Chrome or Safari.'))};document.head.appendChild(s)});
@@ -1441,7 +1441,7 @@ setInterval(()=>{
 #verBar{position:fixed;left:50%;top:calc(24px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9999;display:none;align-items:center;gap:10px;white-space:nowrap;padding:8px 8px 8px 14px;border-radius:99px;background:#fff;color:#1b2452;box-shadow:0 6px 20px #0006;font:700 13px system-ui}
 #verBar button{border:0;border-radius:99px;padding:7px 14px;background:#ffb020;color:#2b1b00;font:800 13px system-ui}
 </style>
-<div id="verTag" data-v="18">LUDU · v18.0</div>
+<div id="verTag" data-v="19">LUDU · v19.0</div>
 <div id="verBar">New version available<button type="button">Update</button></div>
 <script>
 (()=>{
@@ -1606,5 +1606,49 @@ box.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
 });
 })();
 </script>
+<style>
+/* Dice sit outside the board so base tokens stay fully visible */
+@media (min-aspect-ratio:13/10){.toast{left:calc((100vw - 100dvh)/4)!important;bottom:auto!important;top:48%!important;max-width:calc((100vw - 100dvh)/2 - 16px);white-space:normal!important;text-align:center}}
+@media (max-aspect-ratio:1/1){
+.board-wrap{width:min(100vw,100dvh - 290px)!important;height:min(100vw,100dvh - 290px)!important}
+.board-wrap:not([data-view]) .corner-die.seat-0,.board-wrap[data-view="0"] .corner-die.seat-0{top:auto!important;right:auto!important;bottom:calc(100% + 6px)!important;left:6px!important}
+.board-wrap:not([data-view]) .corner-die.seat-1,.board-wrap[data-view="0"] .corner-die.seat-1{top:auto!important;right:6px!important;bottom:calc(100% + 6px)!important;left:auto!important}
+.board-wrap:not([data-view]) .corner-die.seat-2,.board-wrap[data-view="0"] .corner-die.seat-2{top:calc(100% + 6px)!important;right:6px!important;bottom:auto!important;left:auto!important}
+.board-wrap:not([data-view]) .corner-die.seat-3,.board-wrap[data-view="0"] .corner-die.seat-3{top:calc(100% + 6px)!important;right:auto!important;bottom:auto!important;left:6px!important}
+.board-wrap[data-view="1"] .corner-die.seat-0{top:auto!important;right:6px!important;bottom:calc(100% + 6px)!important;left:auto!important}
+.board-wrap[data-view="1"] .corner-die.seat-1{top:calc(100% + 6px)!important;right:6px!important;bottom:auto!important;left:auto!important}
+.board-wrap[data-view="1"] .corner-die.seat-2{top:calc(100% + 6px)!important;right:auto!important;bottom:auto!important;left:6px!important}
+.board-wrap[data-view="1"] .corner-die.seat-3{top:auto!important;right:auto!important;bottom:calc(100% + 6px)!important;left:6px!important}
+.board-wrap[data-view="2"] .corner-die.seat-0{top:calc(100% + 6px)!important;right:6px!important;bottom:auto!important;left:auto!important}
+.board-wrap[data-view="2"] .corner-die.seat-1{top:calc(100% + 6px)!important;right:auto!important;bottom:auto!important;left:6px!important}
+.board-wrap[data-view="2"] .corner-die.seat-2{top:auto!important;right:auto!important;bottom:calc(100% + 6px)!important;left:6px!important}
+.board-wrap[data-view="2"] .corner-die.seat-3{top:auto!important;right:6px!important;bottom:calc(100% + 6px)!important;left:auto!important}
+.board-wrap[data-view="3"] .corner-die.seat-0{top:calc(100% + 6px)!important;right:auto!important;bottom:auto!important;left:6px!important}
+.board-wrap[data-view="3"] .corner-die.seat-1{top:auto!important;right:auto!important;bottom:calc(100% + 6px)!important;left:6px!important}
+.board-wrap[data-view="3"] .corner-die.seat-2{top:auto!important;right:6px!important;bottom:calc(100% + 6px)!important;left:auto!important}
+.board-wrap[data-view="3"] .corner-die.seat-3{top:calc(100% + 6px)!important;right:6px!important;bottom:auto!important;left:auto!important}
+#micBtn{left:calc(50% - 74px)!important}#emoBtn{right:calc(50% - 74px)!important}
+#micBtn,#emoBtn{bottom:calc(58px + env(safe-area-inset-bottom,0px))!important}
+}
+@media (min-aspect-ratio:1001/1000){
+.board-wrap{width:min(100dvh,100vw - 180px)!important;height:min(100dvh,100vw - 180px)!important}
+.board-wrap:not([data-view]) .corner-die.seat-0,.board-wrap[data-view="0"] .corner-die.seat-0{top:16%!important;right:calc(100% + 14px)!important;bottom:auto!important;left:auto!important}
+.board-wrap:not([data-view]) .corner-die.seat-1,.board-wrap[data-view="0"] .corner-die.seat-1{top:16%!important;right:auto!important;bottom:auto!important;left:calc(100% + 14px)!important}
+.board-wrap:not([data-view]) .corner-die.seat-2,.board-wrap[data-view="0"] .corner-die.seat-2{top:auto!important;right:auto!important;bottom:2%!important;left:calc(100% + 14px)!important}
+.board-wrap:not([data-view]) .corner-die.seat-3,.board-wrap[data-view="0"] .corner-die.seat-3{top:auto!important;right:calc(100% + 14px)!important;bottom:2%!important;left:auto!important}
+.board-wrap[data-view="1"] .corner-die.seat-0{top:16%!important;right:auto!important;bottom:auto!important;left:calc(100% + 14px)!important}
+.board-wrap[data-view="1"] .corner-die.seat-1{top:auto!important;right:auto!important;bottom:2%!important;left:calc(100% + 14px)!important}
+.board-wrap[data-view="1"] .corner-die.seat-2{top:auto!important;right:calc(100% + 14px)!important;bottom:2%!important;left:auto!important}
+.board-wrap[data-view="1"] .corner-die.seat-3{top:16%!important;right:calc(100% + 14px)!important;bottom:auto!important;left:auto!important}
+.board-wrap[data-view="2"] .corner-die.seat-0{top:auto!important;right:auto!important;bottom:2%!important;left:calc(100% + 14px)!important}
+.board-wrap[data-view="2"] .corner-die.seat-1{top:auto!important;right:calc(100% + 14px)!important;bottom:2%!important;left:auto!important}
+.board-wrap[data-view="2"] .corner-die.seat-2{top:16%!important;right:calc(100% + 14px)!important;bottom:auto!important;left:auto!important}
+.board-wrap[data-view="2"] .corner-die.seat-3{top:16%!important;right:auto!important;bottom:auto!important;left:calc(100% + 14px)!important}
+.board-wrap[data-view="3"] .corner-die.seat-0{top:auto!important;right:calc(100% + 14px)!important;bottom:2%!important;left:auto!important}
+.board-wrap[data-view="3"] .corner-die.seat-1{top:16%!important;right:calc(100% + 14px)!important;bottom:auto!important;left:auto!important}
+.board-wrap[data-view="3"] .corner-die.seat-2{top:16%!important;right:auto!important;bottom:auto!important;left:calc(100% + 14px)!important}
+.board-wrap[data-view="3"] .corner-die.seat-3{top:auto!important;right:auto!important;bottom:2%!important;left:calc(100% + 14px)!important}
+}
+</style>
 </body>
 </html>
