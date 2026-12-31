@@ -821,6 +821,9 @@ function canThreatenFrom(seat,step,meIdx){
  return hunt;
 }
 function chooseBotMove(){
+ const level=net?'expert':window.botLevel||'medium';
+ // Easy misses chances; Medium attacks and runs home but ignores danger.
+ if(level==='easy'&&Math.random()<0.7)return legal[Math.floor(Math.random()*legal.length)];
  const me_=mv(turn),me=players[me_],mySeat=me.seat;
  const is2v2=(players.length===4&&gameMode==='2v2');
  let opts=legal.map(i=>({i,t:me.tokens[i]}));
@@ -856,14 +859,16 @@ function chooseBotMove(){
     });
     if(capBonus)s+=capBonus;
    }
+   if(level==='expert'){
    if(safe.includes(destAbs))s+=95;
    const curDanger=isThreatened(mySeat,z.step,me_);
    const newDanger=isThreatened(mySeat,destStep,me_);
    if(curDanger>0&&newDanger===0)s+=180+z.step*3;
    if(newDanger>0&&destStep<51&&!safe.includes(destAbs))s-=120+z.step*2.5;
    s+=canThreatenFrom(mySeat,destStep,me_)*28;
+   }
   }
-  if(exposes(me_,z))s-=400;
+  if(level==='expert'&&exposes(me_,z))s-=400;
   s+=destStep*2.2+r*3;
   return s;
  }
@@ -1515,6 +1520,23 @@ function fit(){
  m.style.zoom=z;m.style.height=innerHeight/z+'px';
 }
 setInterval(fit,200);addEventListener('resize',fit);fit();
+})();
+</script>
+<style>
+#levels{display:flex;gap:4px;margin:0 auto 10px;padding:4px;width:100%;max-width:290px;box-sizing:border-box;border-radius:24px;background:#ffffff1c}
+#levels button{flex:1;border:0;border-radius:20px;padding:8px 4px;background:none;color:#fff;font:700 13px -apple-system,system-ui;cursor:pointer}
+#levels button[aria-pressed=true]{background:#fff;color:#1b2452}
+#levels small{display:none}
+</style>
+<script>
+(()=>{
+let level='medium';try{level=localStorage.getItem('luduLevel')||level}catch(e){}
+const row=document.createElement('div');row.id='levels';row.setAttribute('aria-label','Bot level');
+const set=v=>{level=window.botLevel=v;try{localStorage.setItem('luduLevel',v)}catch(e){}row.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))};
+[['easy','Easy'],['medium','Medium'],['expert','Expert']].forEach(([v,t])=>{const b=document.createElement('button');b.type='button';b.dataset.v=v;b.textContent=t;b.onclick=()=>set(v);row.appendChild(b)});
+document.getElementById('start').before(row);set(level);
+// Shown only when bots play (1 player)
+setInterval(()=>{const c=document.querySelector('#countGrid .count.selected'),d=c&&c.dataset.count==='1'?'flex':'none';if(row.style.display!==d)row.style.display=d},150);
 })();
 </script>
 </body>
