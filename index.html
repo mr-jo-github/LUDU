@@ -320,7 +320,7 @@ function setDieFace(seat,val){
  cube.style.setProperty('--ry',`${720+ry}deg`);
  cube.style.transform=`rotateX(${rx}deg) rotateY(${ry}deg)`;
 }
-async function animateDieRoll(seat,targetVal){
+async function animateDieRoll(seat,targetVal){stRolled();
  const btn=$(`die-${seat}`),cube=$(`cube-${seat}`);
  if(!cube)return;
  const [rx,ry]=FACE_ROT[targetVal]||[0,0];
@@ -667,7 +667,8 @@ function restoreTempMemory(){
  }catch(e){return false}
 }
 function createGame(count){
- clearTempMemory();
+ if(stAsk(count))return;
+ if(!net)clearTempMemory();stBegin();
  stopConfetti();particles=[];humanCount=count;
  let seats=count===2?[3,1]:count===3?[3,0,1]:[3,0,1,2];
  const is2v2=(count===4&&gameMode==='2v2');
@@ -675,6 +676,7 @@ function createGame(count){
   const team=(seat===3||seat===1)?0:1;
   return {seat,name:i===0?'Player 1':`Player ${i+1}`,isBot:count===1&&i>0,team:is2v2?team:null,teamName:is2v2?(team===0?'Team A':'Team B'):'',tokens:Array.from({length:4},()=>({step:-1,done:false}))};
  });
+ if(!net&&window.isPro&&window.isPro()&&stName())players[0].name='👑 '+stName();
  turn=0;rollValue=0;legal=[];awaiting=false;finished=false;paused=false;animating=false;consecutiveSix=0;ranked=[];
  $('pauseOverlay').classList.add('hidden');$('pauseToggle').textContent='⏸ Pause';
  [0,1,2,3].forEach(s=>setDieFace(s,1));
@@ -962,7 +964,7 @@ async function botTurn(){
 }
 
 function showResults(winningTeamName=null){
- clearTempMemory();
+ if(!net)clearTempMemory();stFinish();
  openSponsorTab(PAUSE_SMARTLINK,10000);
  finished=true;awaiting=false;animating=false;update();draw();
  if(winningTeamName){
@@ -1014,7 +1016,7 @@ $('resumeBtn').addEventListener('click',()=>{
  setPaused(false);
 });
 $('soundToggle').addEventListener('click',()=>{soundOn=!soundOn;$('soundToggle').textContent=soundOn?'🔊 Sound':'🔇 Muted';if(soundOn)sound('click');closeMenu()});
-function openNewGameSetup(){if(net){leave();return}sound('click');paused=false;$('pauseOverlay').classList.add('hidden');$('pauseToggle').textContent='⏸ Pause';stopConfetti();closeMenu();syncSetupResumeButton();$('setup').classList.remove('hidden');$('finish').classList.add('hidden');$('modeConfirm').classList.add('hidden')}
+function openNewGameSetup(){if(net){if(!finished&&!confirm('Quit this game? It will count as a loss.'))return;stQuitOnline();leave();return}sound('click');paused=false;$('pauseOverlay').classList.add('hidden');$('pauseToggle').textContent='⏸ Pause';stopConfetti();closeMenu();syncSetupResumeButton();$('setup').classList.remove('hidden');$('finish').classList.add('hidden');$('modeConfirm').classList.add('hidden')}
 $('topNewGame').addEventListener('click',openNewGameSetup);
 function updateSetupHint(){
  if(humanCount===1)$('setupHint').textContent='Player 1 starts from the bottom-left (Blue). The other seats are computer opponents.';
@@ -1083,7 +1085,7 @@ setInterval(()=>{if(players.length&&!finished&&!paused)saveTempMemory();},4000);
 syncSetupResumeButton();
 draw();
 let net=null;
-const VER=24;
+const VER=26;
 const FB={apiKey:"AIzaSyBcgpeZ3UV7glTudksHSNRA1bp9toL63p4",authDomain:"ludu-62eb3.firebaseapp.com",databaseURL:"https://ludu-62eb3-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"ludu-62eb3",appId:"1:683858244612:web:5cdf3c1a544ae507f4f151"};
 async function fbStart(){
  for(const m of ['app','auth','database'])if(!(window.firebase&&(m==='app'||firebase[m])))await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`https://www.gstatic.com/firebasejs/10.12.2/firebase-${m}-compat.js`;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('Online files did not load from gstatic.com. Check the internet, turn off any ad blocker, and open the game in Chrome or Safari.'))};document.head.appendChild(s)});
@@ -1105,6 +1107,7 @@ let myName='',invite='';
 function friendsMenu(){
  lobby(`<h2>🎲 Play with friends</h2><p>Up to 4 players, each on their own phone</p>${lbBtn('lbNew','✨ Create a room',1)}<p>or join with a code</p><input id="lbName" maxlength="10" placeholder="YOUR NAME" autocomplete="off"><input id="lbCode" maxlength="6" placeholder="CODE" autocomplete="off">${lbBtn('lbJoin','Join room')}${lbBtn('lbBack','Back')}`);
  $('lbCode').value=invite;
+ if(window.isPro&&window.isPro())$('lbName').value=stName()&&'👑'+stName();
  $('lbNew').onclick=()=>{myName=clean($('lbName').value);enterRoom(null)};
  $('lbJoin').onclick=()=>{const c=$('lbCode').value.trim().toUpperCase();if(c.length===6){myName=clean($('lbName').value);enterRoom(c)}};
  $('lbBack').onclick=()=>$('lobby').remove();
@@ -1163,6 +1166,7 @@ function showLobby(){
 }
 function startOnline(d){
  net.started=true;$('lobby').remove();gameMode='ffa';
+ net.round=d.round||0;
  net.order=d.bots?[0,1,2,3]:Object.keys(d.players).map(Number).sort();
  net.me=net.order.indexOf(net.slot);
  createGame(net.order.length);
@@ -1296,7 +1300,81 @@ function socialStart(){
  room.child('voice').on('value',s=>{voices=s.val()||{};const live=net.order.filter(o=>o!==me&&voices[o]&&voices[o].on).map(o=>N[players[net.order.indexOf(o)].seat]);net.live=net.order.filter(o=>voices[o]&&voices[o].on);sync()});
  room.child('rtc').on('value',s=>{signals=s.val()||{};sync()});
 }
-window.ludu={fb:()=>fbStart(),get team(){return teamMode()},get live(){return net&&net.live||[]},get order(){return net&&net.order||[]},get peers(){return net&&net.peers},get view(){return view},get me(){return net&&net.started?net.me:null},draw,get ranked(){return ranked},get players(){return players},get turn(){return turn}};
+const stJSON=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const stPut=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const stName=()=>clean(stJSON('luduName',''));
+const stKey=on=>on?'luduMatchOn':'luduMatchOff';
+let stForce=false;
+function stRecord(m,won){
+ if(!m||!m.pro||!m.rolled)return;
+ const s=stJSON('luduStats',{off:{},on:{},streak:0,best:0}),g=s[m.on?'on':'off'],k=m.n===1?'1'+m.lvl:String(m.n),r=g[k]||[0,0];
+ g[k]=[r[0]+1,r[1]+(won?1:0)];s.streak=won?s.streak+1:0;s.best=Math.max(s.best,s.streak);stPut('luduStats',s);stSync();
+}
+// An unfinished game that is being replaced counts as a loss.
+function stBegin(){
+ const on=!!net,old=stJSON(stKey(on),null),room=net?net.code+':'+(net.round||0):'';
+ if(old&&on&&old.room===room)return; // rejoined the same match
+ stRecord(old,false);
+ const humans=net?net.order.filter(o=>net.seats[o]).length:humanCount;
+ stPut(stKey(on),{on,room,n:humans,lvl:window.botLevel||'medium',rolled:false,pro:!!(window.isPro&&window.isPro())});
+}
+function stRolled(){const k=stKey(!!net),m=stJSON(k,null);if(m&&!m.rolled){m.rolled=true;stPut(k,m)}}
+function stFinish(){
+ const m=stJSON(stKey(!!net),null),me=players[net?net.me:0];if(!m||!me)return;
+ const won=(gameMode==='2v2'&&players.length===4?ranked.slice(0,2):ranked.slice(0,1)).some(r=>r.seat===me.seat);
+ stRecord(m,won);stPut(stKey(!!net),null);
+}
+// Quitting an online match: not counted if every other friend has already left.
+function stQuitOnline(){
+ if(!finished&&net&&net.order.some(o=>o!==net.slot&&net.seats[o]&&net.seats[o].on))stRecord(stJSON('luduMatchOn',null),false);
+ stPut('luduMatchOn',null);
+}
+// Ask before a new offline game replaces one that is running.
+function stAsk(count){
+ const m=stJSON('luduMatchOff',null);
+ if(net||stForce||!hasSavedTempMemory()||(m&&!m.rolled))return false;
+ const d=document.createElement('div');d.id='quitAsk';
+ d.innerHTML=`<div role="alertdialog"><h3>A game is still running</h3><p>Quit it and start a new one?${m&&m.pro?'<br><b>This counts as a loss.</b>':''}</p><button type="button">▶ Resume game</button><button type="button">Quit and start new</button></div>`;
+ document.body.appendChild(d);
+ const [keep,quit]=d.querySelectorAll('button');
+ keep.onclick=()=>{d.remove();restoreTempMemory()};
+ quit.onclick=()=>{d.remove();stForce=true;createGame(count);stForce=false};
+ return true;
+}
+async function stSync(){
+ const p=stJSON('luduPro',null);if(!p||!navigator.onLine||!(window.isPro&&window.isPro()))return;
+ try{
+  const {db}=await fbStart(),ref=db.ref('codes/'+p.code+'/profile'),mine=stJSON('luduStats',null),name=stName();
+  if(!mine&&!name){const c=(await ref.once('value')).val();if(c){if(c.name)stPut('luduName',c.name);if(c.stats)stPut('luduStats',JSON.parse(c.stats))}}
+  else await ref.set({name,stats:JSON.stringify(mine||{})});
+ }catch(e){}
+}
+function stOpen(){
+ let mode='off',tab='1';
+ const d=document.createElement('div');d.id='stats';document.body.appendChild(d);
+ const draw_=()=>{
+  const s=stJSON('luduStats',{off:{},on:{},streak:0,best:0}),g=s[mode]||{};
+  const row=(label,k)=>{const [p,w]=g[k]||[0,0];return `<tr><th>${label}</th><td>${p}</td><td>${w}</td><td>${p-w}</td><td>${p?Math.round(w*100/p):0}%</td></tr>`};
+  const rows=tab==='1'?(mode==='on'?'':row('Easy','1easy')+row('Medium','1medium')+row('Expert','1expert')):row(tab+' players',tab);
+  d.innerHTML=`<div class="card" role="dialog" aria-modal="true"><h2>📊 My Stats</h2><div class="name"><input maxlength="8" placeholder="Your name" value="${stName()}"><button type="button" data-save>Save</button></div>
+  <p>🔥 Win streak <b>${s.streak}</b> · Best <b>${s.best}</b></p>
+  <div class="tabs">${['off','on'].map(v=>`<button type="button" data-mode="${v}" class="${v===mode?'sel':''}">${v==='off'?'Offline':'Online'}</button>`).join('')}</div>
+  <div class="tabs">${['1','2','3','4'].map(v=>`<button type="button" data-tab="${v}" class="${v===tab?'sel':''}">${v}P</button>`).join('')}</div>
+  ${rows?`<table><tr><th></th><td>Played</td><td>Won</td><td>Lost</td><td>Rate</td></tr>${rows}</table>`:'<p>Online games need at least 2 players.</p>'}
+  <button type="button" data-close>Close</button></div>`;
+ };
+ d.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.mode)mode=b.dataset.mode;else if(b.dataset.tab)tab=b.dataset.tab;
+  else if('save' in b.dataset){stPut('luduName',clean(d.querySelector('input').value).slice(0,8));stSync();showToast('Name saved')}
+  else{d.remove();return}
+  draw_()};
+ draw_();
+}
+window.openStats=stOpen;
+{const b=document.createElement('button');b.type='button';b.id='statsBtn';b.textContent='📊 MY STATS';b.onclick=stOpen;$('start').parentNode.appendChild(b);$('start').before(b);
+ setInterval(()=>b.style.display=window.isPro&&window.isPro()?'block':'none',500)}
+setTimeout(stSync,3000);
+window.ludu={sync:()=>stSync(),fb:()=>fbStart(),get team(){return teamMode()},get live(){return net&&net.live||[]},get order(){return net&&net.order||[]},get peers(){return net&&net.peers},get view(){return view},get me(){return net&&net.started?net.me:null},draw,get ranked(){return ranked},get players(){return players},get turn(){return turn}};
 })();
 </script>
 <button id="rpBtn" style="position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:9998;border:0;border-radius:12px;padding:10px 14px;background:#1b2452;color:#fff;font-weight:700">Report</button>
@@ -1446,7 +1524,7 @@ setInterval(()=>{
 #verBar{position:fixed;left:50%;top:calc(24px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9999;display:none;align-items:center;gap:10px;white-space:nowrap;padding:8px 8px 8px 14px;border-radius:99px;background:#fff;color:#1b2452;box-shadow:0 6px 20px #0006;font:700 13px system-ui}
 #verBar button{border:0;border-radius:99px;padding:7px 14px;background:#ffb020;color:#2b1b00;font:800 13px system-ui}
 </style>
-<div id="verTag" data-v="24">LUDU · v24.0</div>
+<div id="verTag" data-v="26">LUDU · v26.0</div>
 <div id="verBar">New version available<button type="button">Update</button></div>
 <script>
 (()=>{
@@ -1512,10 +1590,11 @@ el('proGo').onclick=async()=>{
    let d=(await ref.once('value')).val();
    if(!d)return 'This code is not valid.';
    if(d.uid&&d.uid!==uid)return 'This code is already used on another device.';
-   if(!d.uid){await ref.set({days:d.days,uid,at:firebase.database.ServerValue.TIMESTAMP});d=(await ref.once('value')).val()}
+   if(!d.uid){await ref.set({...(d.profile?{profile:d.profile}:{}),days:d.days,uid,at:firebase.database.ServerValue.TIMESTAMP});d=(await ref.once('value')).val()}
    const until=d.at+d.days*86400000;
    if(Date.now()>=until)return 'This code has expired.';
    localStorage.setItem(KEY,JSON.stringify({code,until}));label();
+   setTimeout(async()=>{await ludu.sync();el('proBox').style.display='none';openStats()},1200);
    return 'Pro activated. Ads are off 🎉';
   })();
   msg(await Promise.race([job,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),20000))]));
@@ -1759,5 +1838,61 @@ function fit(){
 setInterval(fit,200);addEventListener('resize',fit);fit();
 })();
 </script>
+<style>
+#promo{position:fixed;inset:0;z-index:9600;display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;background:#0a1230e6;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+#promo .card{position:relative;width:min(340px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:20px 16px;border-radius:24px;background:linear-gradient(165deg,#2f55a8,#131f45);border:1px solid #ffd75e;color:#fff;text-align:center}
+#promo h2{margin:0 0 8px;font-size:21px}
+#promo ul{list-style:none;margin:0 0 12px;padding:0;text-align:left;font-size:13px;line-height:1.9}
+#promo .days{font-size:38px;font-weight:700;color:#ffd75e;line-height:1.1}
+#promo button{width:100%;border:0;border-radius:16px;padding:12px;font:700 15px -apple-system,system-ui;cursor:pointer}
+#promo .go{background:linear-gradient(#ffe27a,#ffb020);color:#4a2500;box-shadow:0 5px 0 #a85d00}
+#promo .x{position:absolute;top:8px;right:8px;width:34px;padding:6px 0;background:#ffffff22;color:#fff}
+#promo iframe{display:block;margin:4px auto 0;border:0;width:300px;height:250px;max-width:100%}
+#promo small{display:block;margin-top:14px;color:#9fb0d8;font-size:11px}
+</style>
+<script>
+(()=>{
+// Shown once each time the game opens. Invite links go straight to joining.
+if(new URLSearchParams(location.search).get('room'))return;
+const benefits=['🚫 No ad tabs when you start or resume','🚫 No 5-second sponsor screen for online rooms','🚫 No banner on the pause screen'];
+setTimeout(()=>{
+ if(document.getElementById('setup').classList.contains('hidden')||document.getElementById('lobby'))return;
+ let pro=null;try{pro=JSON.parse(localStorage.getItem('luduPro'))}catch(e){}
+ const active=!!(window.isPro&&window.isPro()),d=document.createElement('div');d.id='promo';
+ const list='<ul>'+benefits.map(b=>'<li>'+b+'</li>').join('')+'</ul>';
+ if(active){
+  const days=Math.ceil((pro.until-Date.now())/86400000),date=new Date(pro.until).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  d.innerHTML=`<div class="card" role="dialog" aria-modal="true"><button type="button" class="x" aria-label="Close">✕</button><h2>👑 You are Pro</h2><div class="days">${days}</div><div>${days===1?'day':'days'} left · until ${date}</div><p>What you get now:</p>${list}<button type="button" class="go">Let's play</button></div>`;
+ }else{
+  d.innerHTML=`<div class="card" role="dialog" aria-modal="true"><button type="button" class="x" aria-label="Close">✕</button><h2>👑 Go Pro</h2>${list}<p><b>৳118.50</b> for 1 year · one device</p><button type="button" class="go">⭐ GO PRO</button></div>`;
+  if(navigator.onLine){
+   const end='</scr'+'ipt>',f=document.createElement('iframe');f.title='Sponsored';f.scrolling='no';
+   f.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+   f.srcdoc="<body style='margin:0'><script>atOptions={key:'25dce45ae207893d8c2df76dfb3d5fdd',format:'iframe',height:250,width:300,params:{}};"+end+"<script data-cfasync='false' src='https://bicea.org/22/25dce45ae207893d8c2df76dfb3d5fdd'>"+end;
+   const label=document.createElement('small');label.textContent='Sponsored';d.querySelector('.card').append(label,f);
+  }
+ }
+ document.body.appendChild(d);
+ d.querySelector('.x').onclick=()=>d.remove();
+ d.querySelector('.go').onclick=()=>{d.remove();if(!active)document.getElementById('proBtn').click()};
+},2400);
+})();
+</script>
+<style>
+#statsBtn{display:none;width:100%;max-width:290px;margin:0 auto 4px;border:1px solid #ffd75e;border-radius:16px;padding:9px;background:#08102e99;color:#ffd75e;font:700 13px -apple-system,system-ui;cursor:pointer;flex:none}
+#quitAsk,#stats{position:fixed;inset:0;z-index:9850;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:#0a1230e6;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+#quitAsk>div,#stats .card{width:min(340px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:20px 16px;border-radius:24px;background:#fff;color:#17224d;text-align:center}
+#quitAsk button,#stats button{border:0;border-radius:12px;padding:10px;font:700 14px -apple-system,system-ui;background:#e8ecf5;color:#17224d;cursor:pointer}
+#quitAsk button{width:100%;margin-top:10px}
+#quitAsk button:first-of-type{background:#22ad56;color:#fff;font-size:17px;padding:15px}
+#stats .name,#stats .tabs{display:flex;gap:6px;margin:8px 0}
+#stats input{flex:1;min-width:0;border:1px solid #cbd4e2;border-radius:12px;padding:10px;font-size:16px;user-select:text;-webkit-user-select:text}
+#stats .tabs button{flex:1}
+#stats button.sel,#stats [data-close]{background:#17224d;color:#fff}
+#stats [data-close]{width:100%;margin-top:12px}
+#stats table{width:100%;border-collapse:collapse;font-size:13px}
+#stats td,#stats th{padding:7px 2px;border-bottom:1px solid #e8ecf5}
+#stats th{text-align:left}
+</style>
 </body>
 </html>
