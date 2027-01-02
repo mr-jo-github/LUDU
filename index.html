@@ -329,7 +329,7 @@ async function animateDieRoll(seat,targetVal){stRolled();
  const turnsY=(2+Math.floor(Math.random()*2))*360;
  const dirY=Math.random()<.5?1:-1;
  const finalX=turnsX+rx;
- const finalY=dirY*(turnsY+Math.abs(ry));
+ const finalY=dirY*turnsY+ry;
  const jx1=((Math.random()-.5)*8).toFixed(1);
  const jx2=((Math.random()-.5)*6).toFixed(1);
  const jx3=((Math.random()-.5)*4).toFixed(1);
@@ -548,6 +548,18 @@ function draw(){
   ctx.save();ctx.globalAlpha=Math.max(0,pt.life);ctx.fillStyle=pt.color;
   ctx.beginPath();ctx.arc(pt.x,pt.y,pt.r*pt.life,0,Math.PI*2);ctx.fill();ctx.restore();
  }
+ // Tokens that reached home wait in their colour's centre triangle
+ players.forEach(pl=>{
+  const done=pl.tokens.map((t,i)=>t.done?i:-1).filter(i=>i>=0);
+  done.forEach((ti,n)=>{
+   const off=(n-(done.length-1)/2)*23,[x,y]=[[388,450+off],[450+off,388],[512,450+off],[450+off,512]][pl.seat];
+   ctx.save();ctx.translate(x,y);ctx.rotate(-view*Math.PI/2);
+   ctx.beginPath();ctx.arc(0,0,11,0,Math.PI*2);ctx.fillStyle=['#d93a4d','#148a55','#d39b00','#2f6fd6'][pl.seat];ctx.fill();
+   ctx.lineWidth=2.5;ctx.strokeStyle='#fff';ctx.stroke();
+   ctx.fillStyle='#fff';ctx.font='900 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(ti+1,0,1);
+   ctx.restore();
+  });
+ });
 }
 
 // --- Sound ---
@@ -567,7 +579,7 @@ function sound(kind='tap'){
  else if(kind==='victory')[523,659,784,1047,784,1047,1319].forEach((hz,i)=>tone(hz,i*.11,i===6?.48:.14,'triangle',.095));
 }
 
-function showToast(s){$('toast').textContent=s;$('toast').classList.remove('show');void $('toast').offsetWidth;$('toast').classList.add('show')}
+function showToast(s){if(!/Link copied|Voice|microphone|Tap a friend|Connection problem|Name saved/.test(s))return;$('toast').textContent=s;$('toast').classList.remove('show');void $('toast').offsetWidth;$('toast').classList.add('show')}
 function announceTurn(){const p=players[turn];if(!p)return;const teamTag=gameMode==='2v2'?` (${p.teamName})`:'';showToast(p.isBot?`${p.name}${teamTag} is up!`:`${p.name}${teamTag}, tap your die!`);sound('announce')}
 
 function update(){
@@ -584,7 +596,7 @@ function update(){
   wrap.classList.toggle('dim',!isTurn);
   btn.disabled=!canRoll;
   btn.classList.toggle('ready',canRoll);
-  tag.textContent=pl.isBot?`BOT`:`P${players.indexOf(pl)+1}${gameMode==='2v2'?`·${pl.team===0?'A':'B'}`:''}`;
+  tag.textContent=pl.isBot?`BOT`:pl.name.startsWith('👑')?pl.name.replace('👑','').trim():`P${players.indexOf(pl)+1}${gameMode==='2v2'?`·${pl.team===0?'A':'B'}`:''}`;
  });
 }
 
@@ -1085,7 +1097,7 @@ setInterval(()=>{if(players.length&&!finished&&!paused)saveTempMemory();},4000);
 syncSetupResumeButton();
 draw();
 let net=null;
-const VER=29;
+const VER=30;
 const FB={apiKey:"AIzaSyBcgpeZ3UV7glTudksHSNRA1bp9toL63p4",authDomain:"ludu-62eb3.firebaseapp.com",databaseURL:"https://ludu-62eb3-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"ludu-62eb3",appId:"1:683858244612:web:5cdf3c1a544ae507f4f151"};
 async function fbStart(){
  for(const m of ['app','auth','database'])if(!(window.firebase&&(m==='app'||firebase[m])))await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`https://www.gstatic.com/firebasejs/10.12.2/firebase-${m}-compat.js`;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('Online files did not load from gstatic.com. Check the internet, turn off any ad blocker, and open the game in Chrome or Safari.'))};document.head.appendChild(s)});
@@ -1454,7 +1466,7 @@ setInterval(()=>{
 })();
 </script>
 <style>
-.tag{position:absolute;transform:translate(-50%,-50%);z-index:6;pointer-events:none;max-width:26%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:2px 8px;border-radius:99px;background:#fff;border:1.5px solid;font:800 clamp(10px,2.9vmin,15px) system-ui}
+.tag{position:absolute;transform:translate(-50%,-50%);z-index:6;pointer-events:none;max-width:36%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:2px 8px;border-radius:99px;background:#fff;border:1.5px solid;font:800 clamp(10px,2.9vmin,15px) system-ui}
 .tag.on{color:#fff!important;animation:tagPulse .9s ease-in-out infinite}
 @keyframes tagPulse{50%{transform:translate(-50%,-50%) scale(1.12)}}
 #turnGlow{position:absolute;width:40%;height:40%;z-index:4;pointer-events:none;box-sizing:border-box;border:6px solid;border-radius:8px;animation:turnPulse2 1s ease-in-out infinite;display:none}
@@ -1484,7 +1496,8 @@ setInterval(()=>{
   const q=list[i];t.style.display=show&&q?'block':'none';if(!show||!q)return;
   const c=(q.seat+ludu.view)%4,on=i===ludu.turn,mic=ludu.live.includes(ludu.order[i])?' 🔊':'';
   const team=ludu.team&&q.tokens.every(z=>z.done);
-  const text=team?'🤝 Team-up':(on?'🎲 ':'')+(i===me?(on?'Your turn!':'You · '+q.name):q.name)+mic;
+  const got=q.tokens.filter(z=>z.done).length;
+  const text=(team?'🤝 Team-up':(on?'🎲 ':'')+(i===me?(on?'Your turn!':'You · '+q.name):q.name)+mic)+(got?` 🏠${got}/4`:'');
   if(t.textContent!==text)t.textContent=text;
   t.classList.toggle('on',on);t.style.left=strip[c][0]+'%';t.style.top=strip[c][1]+'%';
   t.style.color=t.style.borderColor=cols[q.seat];t.style.background=on?cols[q.seat]:'#fff';
@@ -1539,7 +1552,7 @@ setInterval(()=>{
 #verBar{position:fixed;left:50%;top:calc(24px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9999;display:none;align-items:center;gap:10px;white-space:nowrap;padding:8px 8px 8px 14px;border-radius:99px;background:#fff;color:#1b2452;box-shadow:0 6px 20px #0006;font:700 13px system-ui}
 #verBar button{border:0;border-radius:99px;padding:7px 14px;background:#ffb020;color:#2b1b00;font:800 13px system-ui}
 </style>
-<div id="verTag" data-v="29">LUDU · v29.0</div>
+<div id="verTag" data-v="30">LUDU · v30.0</div>
 <div id="verBar">New version available<button type="button">Update</button></div>
 <script>
 (()=>{
@@ -1574,7 +1587,7 @@ check();document.addEventListener('visibilitychange',()=>{if(!document.hidden)ch
 </style>
 <div id="proBox"><div class="card">
 <h2>⭐ LUDU Pro</h2>
-<div>No ads for 1 year · <b>৳118.50</b> · one device</div>
+<div>Zero ads · Your name · My Stats<br>1 year · <b>৳118.50</b> · one device</div>
 <div class="pay">1. bKash <b>Send Money</b> to <b>01712342104</b><br><button type="button" id="proCopy">Copy number</button></div>
 <div class="pay">2. Send us your transaction ID<br><a href="https://wa.me/o0allen0o?s=p" target="_blank" rel="noopener">Open WhatsApp</a></div>
 <div>3. Enter the code we send you</div>
@@ -1869,7 +1882,7 @@ setInterval(fit,200);addEventListener('resize',fit);fit();
 (()=>{
 // Shown once each time the game opens. Invite links go straight to joining.
 if(new URLSearchParams(location.search).get('room'))return;
-const benefits=['🚫 No ad tabs when you start or resume','🚫 No 5-second sponsor screen for online rooms','🚫 No banner on the pause screen'];
+const benefits=['🚫 <b>Zero ads.</b> No pop-ups, no banners, no waiting','👑 <b>Your name</b> on the board, with a crown','📊 <b>My Stats</b>: wins, losses and streaks for 1–4 players','☁️ <b>Saved progress</b>: name and stats kept with your code'];
 setTimeout(()=>{
  if(document.getElementById('setup').classList.contains('hidden')||document.getElementById('lobby'))return;
  let pro=null;try{pro=JSON.parse(localStorage.getItem('luduPro'))}catch(e){}
@@ -1939,6 +1952,22 @@ box.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{
  box.style.display='none';document.querySelector(`#levels [data-v="${b.dataset.v}"]`).click();
  chosen=true;start.click();chosen=false;
 });
+})();
+</script>
+<style>
+#devPop{position:fixed;inset:0;z-index:9820;display:none;align-items:center;justify-content:center;padding:20px;background:#0a1230d9;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+#devPop div{width:min(300px,100%);padding:22px;border-radius:24px;background:#fff;color:#17224d;text-align:center}
+#devPop a,#devPop button{display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:13px;border:0;border-radius:14px;font:700 15px -apple-system,system-ui;text-decoration:none}
+#devPop a{background:#25d366;color:#06290f}#devPop button{background:#e8ecf5;color:#17224d}
+#setup .dev-footer{cursor:pointer}
+</style>
+<div id="devPop" role="dialog" aria-modal="true"><div><h3>👋 You can say hi to the developer</h3><a href="https://wa.me/o0allen0o?s=p" target="_blank" rel="noopener">WhatsApp</a><button type="button">Close</button></div></div>
+<script>
+(()=>{
+const box=document.getElementById('devPop'),card=document.querySelector('#setup .dev-footer');
+card.setAttribute('role','button');card.tabIndex=0;
+const open=()=>box.style.display='flex';card.onclick=open;card.onkeydown=e=>{if(e.key==='Enter')open()};
+box.onclick=e=>{if(e.target===box||e.target.closest('a,button'))box.style.display='none'};
 })();
 </script>
 </body>
