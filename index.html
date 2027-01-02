@@ -556,7 +556,7 @@ function draw(){
   ctx.save();ctx.translate(x,y);ctx.rotate((pl.seat+1)*Math.PI/2);ctx.scale(1.3,1.3);
   done.forEach((ti,n)=>{
    const [dx,dy]=done.length===1?[0,0]:[[-14,-5],[14,-5],[-6,8],[9,9]][n];
-   const age=Date.now()-(pl.tokens[ti].homeAt||0),lift=age<500?(1-age/500)*34:0;
+   const age=Date.now()-(pl.tokens[ti].homeAt||0),lift=age<300?(1-age/300)*(1-age/300)*30:0;
    const oval=(cy,rx,ry,f)=>{ctx.beginPath();ctx.ellipse(0,cy,rx,ry,0,0,Math.PI*2);ctx.fillStyle=f;ctx.fill()};
    ctx.save();ctx.translate(dx,dy-lift);
    oval(15,14,5,'#0005');oval(12,13,5.5,'#ffc423');
@@ -918,9 +918,9 @@ async function moveToken(i){
  }
  if(tok.step===56){
   tok.homeFx=true;reached=true;const [hx,hy]=xy(lanes[pl.seat][5]);spawnBoardBurst(hx,hy,C[pl.seat],30);
-  sound('home');showToast(`${pl.name} reached HOME!`);await sleep(800);tok.done=true;tok.homeFx=false;tok.homeAt=Date.now();
-  {const [hx,hy]=[[398,450],[450,398],[502,450],[450,502]][pl.seat];spawnBoardBurst(hx,hy,'#ffd04d',30)}
-  for(let k=0;k<=14;k++)setTimeout(draw,k*40);draw();
+  sound('home');showToast(`${pl.name} reached HOME!`);await sleep(200);tok.done=true;tok.homeFx=false;tok.homeAt=Date.now();
+  {const [hx,hy]=[[398,450],[450,398],[502,450],[450,502]][pl.seat];spawnBoardBurst(hx,hy,'#ffd04d',12)}
+  {const t0=performance.now(),step=()=>{draw();if(performance.now()-t0<320)requestAnimationFrame(step)};requestAnimationFrame(step)}
  }else if(tok.step<51){
   let pos=(starts[pl.seat]+tok.step)%52;
   if(!safe.includes(pos)){
@@ -1108,7 +1108,7 @@ setInterval(()=>{if(players.length&&!finished&&!paused)saveTempMemory();},4000);
 syncSetupResumeButton();
 draw();
 let net=null;
-const VER=32;
+const VER=33;
 const FB={apiKey:"AIzaSyBcgpeZ3UV7glTudksHSNRA1bp9toL63p4",authDomain:"ludu-62eb3.firebaseapp.com",databaseURL:"https://ludu-62eb3-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"ludu-62eb3",appId:"1:683858244612:web:5cdf3c1a544ae507f4f151"};
 async function fbStart(){
  for(const m of ['app','auth','database'])if(!(window.firebase&&(m==='app'||firebase[m])))await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`https://www.gstatic.com/firebasejs/10.12.2/firebase-${m}-compat.js`;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('Online files did not load from gstatic.com. Check the internet, turn off any ad blocker, and open the game in Chrome or Safari.'))};document.head.appendChild(s)});
@@ -1412,6 +1412,30 @@ window.openName=stEditName;
  const sync=()=>{const pro=!!(window.isPro&&window.isPro()),t=stName()?`Hi, ${stName()}`:'Hi, add your name';$('setup').classList.toggle('pro',pro);if(hi.firstChild.textContent!==t)hi.firstChild.textContent=t};
  sync();setInterval(sync,300)}
 setTimeout(stSync,3000);
+// 1 player against bots: no need to wait for the bots once you are home.
+let earlyShown=false;
+function earlyCheck(){
+ const me=players[0];
+ const solo=!net&&me&&players.length>1&&players.slice(1).every(p=>p.isBot)&&!me.isBot;
+ const done=solo&&!finished&&$('setup').classList.contains('hidden')&&me.tokens.every(t=>t.done);
+ let box=$('earlyBox');
+ if(!done){if(box)box.remove();if(!me||!me.tokens.every(t=>t.done))earlyShown=false;return}
+ if(earlyShown||animating||!ranked.some(r=>r.seat===me.seat))return;
+ earlyShown=true;stFinish();
+ const place=ranked.findIndex(r=>r.seat===me.seat);
+ box=document.createElement('div');box.id='earlyBox';
+ box.innerHTML=`<div><h3>🏆 You finished ${['1st','2nd','3rd'][place]||'last'}!</h3><button type="button">See results</button><button type="button">Watch the bots</button></div>`;
+ document.body.appendChild(box);
+ const [see,watch]=box.querySelectorAll('button');
+ const end=()=>{
+  if(finished)return;finished=true;awaiting=false;
+  players.filter(p=>!ranked.some(r=>r.seat===p.seat)).sort((a,b)=>playerProgress(b)-playerProgress(a)).forEach(p=>{ranked.push({name:p.name,seat:p.seat});p.placed=true});
+  box.remove();showResults();
+ };
+ see.onclick=end;
+ watch.onclick=()=>{box.className='mini';box.innerHTML='<button type="button">⏭ Skip</button>';box.querySelector('button').onclick=end};
+}
+setInterval(earlyCheck,300);
 window.ludu={sync:()=>stSync(),fb:()=>fbStart(),get team(){return teamMode()},get live(){return net&&net.live||[]},get order(){return net&&net.order||[]},get peers(){return net&&net.peers},get view(){return view},get me(){return net&&net.started?net.me:null},draw,get ranked(){return ranked},get players(){return players},get turn(){return turn}};
 })();
 </script>
@@ -1562,7 +1586,7 @@ setInterval(()=>{
 #verBar{position:fixed;left:50%;top:calc(24px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9999;display:none;align-items:center;gap:10px;white-space:nowrap;padding:8px 8px 8px 14px;border-radius:99px;background:#fff;color:#1b2452;box-shadow:0 6px 20px #0006;font:700 13px system-ui}
 #verBar button{border:0;border-radius:99px;padding:7px 14px;background:#ffb020;color:#2b1b00;font:800 13px system-ui}
 </style>
-<div id="verTag" data-v="32">LUDU · v32.0</div>
+<div id="verTag" data-v="33">LUDU · v33.0</div>
 <div id="verBar">New version available<button type="button">Update</button></div>
 <script>
 (()=>{
@@ -1978,6 +2002,44 @@ const box=document.getElementById('devPop'),card=document.querySelector('#setup 
 card.setAttribute('role','button');card.tabIndex=0;
 const open=()=>box.style.display='flex';card.onclick=open;card.onkeydown=e=>{if(e.key==='Enter')open()};
 box.onclick=e=>{if(e.target===box||e.target.closest('a,button'))box.style.display='none'};
+})();
+</script>
+<style>
+#earlyBox{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px;background:#0a1230b3;font-family:system-ui}
+#earlyBox div{width:min(300px,100%);padding:22px;border-radius:24px;background:#fff;color:#17224d;text-align:center}
+#earlyBox button{width:100%;margin-top:10px;padding:13px;border:0;border-radius:14px;background:#e8ecf5;color:#17224d;font:700 15px system-ui}
+#earlyBox div button:first-of-type{background:#22ad56;color:#fff}
+#earlyBox.mini{inset:auto 12px 40px auto;padding:0;background:none}
+#earlyBox.mini button{width:auto;padding:10px 18px;background:#ffc423;box-shadow:0 5px 14px #0006}
+</style>
+<style>#musicBtn{position:fixed;left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:9760;display:none;width:36px;height:36px;padding:0;border:1px solid #ffffff55;border-radius:50%;background:#1b2452e6;color:#fff;font-size:16px;cursor:pointer}</style>
+<button type="button" id="musicBtn" aria-label="Music on or off">🎵</button>
+<script>
+(()=>{
+// Songs are music/song1.mp3, song2.mp3… They download once, then loop from the saved copy.
+if(!location.protocol.startsWith('http'))return;
+const btn=document.getElementById('musicBtn'),audio=new Audio(),songs=[];let i=0,on=true,tapped=false,size=0,src='';
+try{on=localStorage.getItem('luduMusic')!=='off'}catch(e){}
+const show=()=>{btn.style.display=songs.length?'block':'none';btn.textContent=on?'🎵':'🔇';btn.setAttribute('aria-pressed',on)};
+function load(){if(src)URL.revokeObjectURL(src);src=URL.createObjectURL(songs[i]);audio.src=src}
+function sync(){
+ if(!songs.length)return;
+ if(on&&tapped&&!document.hidden){if(!audio.src)load();if(audio.paused)audio.play().catch(()=>{})}else audio.pause();
+}
+audio.onended=()=>{i=(i+1)%songs.length;load();sync()};
+btn.onclick=()=>{on=!on;tapped=true;try{localStorage.setItem('luduMusic',on?'on':'off')}catch(e){}show();sync()};
+document.addEventListener('pointerdown',e=>{if(!tapped&&e.target!==btn){tapped=true;sync()}},true);
+document.addEventListener('visibilitychange',sync);
+// Quieter while someone is talking
+setInterval(()=>{const mic=document.getElementById('micBtn'),talk=window.ludu&&(ludu.live.length||(mic&&/On/.test(mic.textContent)));audio.volume=talk?.08:.35},800);
+(async()=>{
+ const cache=window.caches?await caches.open('ludu-music').catch(()=>null):null;
+ for(let n=1;n<=10;n++){
+  const url=`music/song${n}.mp3`;let r=cache&&await cache.match(url);
+  if(!r){if(!navigator.onLine)break;r=await fetch(url).catch(()=>null);if(!r||!r.ok)break;if(size>12e6)break;if(cache)await cache.put(url,r.clone()).catch(()=>{})}
+  const blob=await r.blob();size+=blob.size;songs.push(blob);show();sync();
+ }
+})();
 })();
 </script>
 </body>
