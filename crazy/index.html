@@ -1165,6 +1165,7 @@ async function applyRoll(v){
 }
 function send(t,v){
  if(net.pending||net.busy)return;net.pending=true;
+ net.room.child('created').set(Date.now()).catch(()=>{});
  net.room.child('log/'+net.idx).transaction(c=>c===null?{t,v}:undefined).then(r=>{if(!r.committed)net.pending=false},()=>{net.pending=false;showToast('Connection problem')});
 }
 // Bots and disconnected friends are played by the first connected player.
